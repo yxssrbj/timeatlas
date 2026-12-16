@@ -1,0 +1,113 @@
+# The animated war layer — plan
+
+Not built yet. This is the design to work from.
+
+What we have now is a map that *marks* war: red dots where battles were, a tint on the
+countries that fought. What this plan is for is the other thing — small armies that march
+across the map, ships that sail, shells and missiles that arc, battles that go up in a puff
+of smoke. Cartoon-flat, not realistic, and fun to watch.
+
+## What it looks like
+
+One war at a time, the one you hover or click. The rest of the map stays still, so the eye
+has somewhere to go and the thing never turns into a screensaver.
+
+When a war is lit:
+
+1. **Figures march.** Two to four small silhouettes per route, walking from the attacker's
+   territory toward the battle, looping every six seconds or so, staggered so they don't
+   move as a block.
+2. **Battles puff.** Each battle pin for the year on the slider throws a ring of smoke that
+   expands and fades, every couple of seconds.
+3. **Shells and missiles arc.** From 1900 on, a thin dashed trail lifts off the ground,
+   arcs, and lands on the battle. Before that, cannon get a short flat arc instead.
+4. **Ships sail.** A naval battle draws its figures across the water, not over land.
+
+Drag the slider and the scene changes with the year: different battles, figures from the
+right era, and the war's own years deciding when it starts and stops.
+
+## The figures
+
+Flat two-tone silhouettes, about 18 px, one path each, picked by era:
+
+| Era | Land | Horse | Sea | Fire |
+|------|------|-------|-----|------|
+| before 1700 | pikeman | cavalry | sailing ship | cannon |
+| 1700–1900 | line infantry | cavalry | frigate | field gun |
+| 1900 on | infantry | tank | battleship | plane, missile |
+
+Each is one SVG path in a `figures.ts` sprite table, keyed by era and kind. No image files,
+no sprite sheets — paths scale and take the side's colour from CSS.
+
+## The palette
+
+Everything sits on the parchment, so the war colours are dark and desaturated: they read as
+ink and pigment, not as neon. Three sides at most, which covers nearly every war we have.
+
+| Role | Hex | Where |
+|------|-----|-------|
+| Attacker / first side | `#8c2f28` | oxblood — already the battle-pin colour |
+| Defender / second side | `#2f5a6e` | deep slate blue, far darker than the sea so it never reads as water |
+| Third party, allies | `#7a6327` | dark brass |
+| Movement line | `#3a2d1d` at 40% | ink, with the side's colour on the arrowhead |
+| Smoke | `#d9cdb4` over `#6b5b45` | pale warm puff, brown shadow |
+| Spent, or an earlier year of the war | side colour at 35% | so the past of a long war stays visible but quiet |
+
+Oxblood against slate blue differs in both hue and lightness, so it survives colour
+blindness; brass is a third step away from both. All three are already in the family of the
+existing `--land-*` tones.
+
+## How it's built
+
+Stay in the SVG map we already have. One `<g className="theatre">` above the battle pins,
+holding the lit war's scene and nothing else.
+
+- **Routes** come from `d3-geo`'s `geoInterpolate` — a great-circle walk from the attacking
+  realm's centroid to the battle's coordinates. `geoPath` already gives us centroids.
+- **Motion** is one `requestAnimationFrame` loop in a `useTheatre` hook, writing a
+  `transform` on each figure's `<g>`. No animation library: a loop, a clock, and a position
+  along the route is the whole of it.
+- **The scene** is derived, not stored: given a war and a year, work out the battles, the
+  sides, the era, and lay out the routes. A pure function, so it can be tested without a
+  browser, the way `warsIn` and `realmsAtWar` are.
+- **Count:** a lit war is at most a handful of battles and twenty-odd figures. SVG handles
+  that without trouble. Only if we ever animate every war at once would canvas or WebGL
+  come into it, and we shouldn't.
+
+## Libraries — what to use and what to leave
+
+Worth saying plainly: there is no library that does *this*. The animated-map packages are
+built for flight paths and taxi trips on a slippy basemap, not for little armies on a
+parchment atlas. The sensible answer is to use what we already have for the hard part
+(spherical geometry, projection) and write the easy part (moving a sprite along a path)
+ourselves, which is maybe fifty lines.
+
+| Option | What it would give us | Verdict |
+|--------|----------------------|---------|
+| **d3-geo, d3-interpolate** (have d3 already) | great-circle routes, projection, easing | **Use.** `d3-interpolate` is a small addition if we want nicer easing |
+| **game-icons.net** | a few thousand CC-licensed flat silhouettes: soldiers, cavalry, ships, tanks | **Likely use**, with an attribution line. Licence and exact icons to be confirmed before we pull anything in |
+| **PixiJS** | WebGL sprites, thousands at once | **No**, unless SVG stutters, which at twenty figures it won't |
+| **deck.gl** (ArcLayer, TripsLayer) | animated arcs and trips, built for exactly this motion | **No.** Brings its own WebGL viewport and projection, would fight our d3 projection and the parchment look |
+| **GSAP, anime.js, Framer Motion** | timelines and easing | **No.** A rAF loop covers everything here |
+| **Lottie** | designer-made animations played back | **No.** Needs After Effects to author |
+
+Nothing above has been re-checked against current versions and licences — do that in the
+first step, before writing code against any of it.
+
+## Honesty, since this is a history app
+
+We know **who** fought, **where** a battle was, and **when**. We do not know the route an
+army took, how many there were, or which direction they came from. The figures are a
+stylised reading, not a reconstruction: the layer says so in the panel, in the same voice as
+the event sources, and the number of figures never implies a number of troops.
+
+## Build order
+
+1. Re-check the libraries and the icon licence; pick the ten silhouettes.
+2. `figures.ts` — the paths and the era table. Static render, no motion.
+3. `theatre.ts` — the pure scene function: war plus year gives routes, figures, timings.
+   Tested.
+4. The rAF hook and the `<g>` that draws a still scene at a fixed time.
+5. Motion: marching, the smoke puff, the arcs.
+6. Wire it to hover and click, and to the slider; tune the speeds until it reads as calm
+   rather than busy.
