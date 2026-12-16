@@ -1,20 +1,25 @@
-/* Parchment atlas. Colours live here as tokens so the later era-based palette shift
-   (see IDEAS.md) is a token swap, not a rewrite. */
+/* Night atlas, as the history documentaries draw it: dark land and darker water, so a
+   lit country, a glowing march and a plume of smoke carry the picture. Colours live here
+   as tokens so the later era-based palette shift (see IDEAS.md) is a token swap. */
 :root {
-  --paper: #efe4c8;
-  --paper-deep: #e2d3ad;
-  --sea: #9fb3ad;
-  --ink: #3a2f22;
-  --ink-soft: #6b5c48;
-  --rule: #a8937180;
-  --gold: #8a6a2f;
+  --paper: #1a1d21;
+  --paper-deep: #24282c;
+  --sea: #0d161d;
+  --ink: #ecdfc4;
+  --ink-soft: #a89a80;
+  --rule: #6d6250aa;
+  --gold: #c9a44e;
 
-  --land-1: #e3d2a8;
-  --land-2: #cdb98f;
-  --land-3: #d9c49f;
-  --land-4: #c9b596;
-  --land-5: #e0cdae;
-  --land-6: #bfae8a;
+  --land-1: #4a4433;
+  --land-2: #35332a;
+  --land-3: #564b36;
+  --land-4: #3e3c2f;
+  --land-5: #4f4634;
+  --land-6: #2d2d26;
+
+  /* On a dark map a glyph is light and its halo dark: the opposite of parchment. */
+  --glyph: #e8dcc2;
+  --halo: #10151a;
 
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
 }
@@ -52,7 +57,7 @@ body {
   stroke-width: 2.2;
   stroke-opacity: 1;
   fill-opacity: 0.95;
-  filter: drop-shadow(0 0 6px #3a2d1d55);
+  filter: drop-shadow(0 0 8px #ecdfc455);
 }
 
 /* --- hover card ------------------------------------------------------ */
@@ -226,8 +231,8 @@ body {
 /* --- battles and wars ------------------------------------------------ */
 
 .battle {
-  fill: #8c2f28;
-  fill-opacity: 0.8;
+  fill: #d4473c;
+  fill-opacity: 0.85;
   stroke: var(--paper);
   stroke-opacity: 0.7;
   cursor: pointer;
@@ -241,7 +246,7 @@ body {
   fill: #a8453c;
   fill-opacity: 0.62;
   stroke-opacity: 0.9;
-  filter: drop-shadow(0 0 8px #8c2f2855);
+  filter: drop-shadow(0 0 10px #d4473c66);
 }
 
 .wars {
@@ -274,15 +279,15 @@ body {
    enough apart in hue and in weight to tell apart, colour blindness included. */
 
 .theatre { pointer-events: none; }
-.theatre .side-0 path { fill: #8c2f28; }
-.theatre .side-1 path { fill: #2f5a6e; }
-.theatre .side-2 path { fill: #7a6327; }
-.theatre .side-3 path { fill: #4a6b43; }
-.theatre .side-4 path { fill: #6b3b5c; }
-.theatre .side-5 path { fill: #334b2f; }
+.theatre .side-0 path { fill: #d4473c; }
+.theatre .side-1 path { fill: #4d93b5; }
+.theatre .side-2 path { fill: #c9a44e; }
+.theatre .side-3 path { fill: #6fa860; }
+.theatre .side-4 path { fill: #a9609a; }
+.theatre .side-5 path { fill: #5c8f55; }
 
 .theatre .column path {
-  stroke: #efe4c8;
+  stroke: var(--halo);
   stroke-width: 16;
   paint-order: stroke;
 }
@@ -298,25 +303,25 @@ body {
 .theatre .march.by-sea .road { opacity: 0.32; }
 .theatre .march.by-sea .dashes { opacity: 0.6; }
 
-.theatre .march.side-0 path { stroke: #8c2f28; }
-.theatre .march.side-1 path { stroke: #2f5a6e; }
-.theatre .march.side-2 path { stroke: #7a6327; }
-.theatre .march.side-3 path { stroke: #4a6b43; }
-.theatre .march.side-4 path { stroke: #6b3b5c; }
-.theatre .march.side-5 path { stroke: #334b2f; }
-.theatre .march.side-0 .head { fill: #8c2f28; }
-.theatre .march.side-1 .head { fill: #2f5a6e; }
-.theatre .march.side-2 .head { fill: #7a6327; }
-.theatre .march.side-3 .head { fill: #4a6b43; }
-.theatre .march.side-4 .head { fill: #6b3b5c; }
-.theatre .march.side-5 .head { fill: #334b2f; }
+.theatre .march.side-0 path { stroke: #d4473c; }
+.theatre .march.side-1 path { stroke: #4d93b5; }
+.theatre .march.side-2 path { stroke: #c9a44e; }
+.theatre .march.side-3 path { stroke: #6fa860; }
+.theatre .march.side-4 path { stroke: #a9609a; }
+.theatre .march.side-5 path { stroke: #5c8f55; }
+.theatre .march.side-0 .head { fill: #d4473c; }
+.theatre .march.side-1 .head { fill: #4d93b5; }
+.theatre .march.side-2 .head { fill: #c9a44e; }
+.theatre .march.side-3 .head { fill: #6fa860; }
+.theatre .march.side-4 .head { fill: #a9609a; }
+.theatre .march.side-5 .head { fill: #5c8f55; }
 .theatre .march .dashes { stroke: #f6ecd4; }
 
-.theatre .mark path { fill: #4a3524; stroke: #efe4c8; stroke-width: 18; paint-order: stroke; }
-.theatre .smoke { fill: #4f4334; }
+.theatre .mark path { fill: var(--glyph); stroke: var(--halo); stroke-width: 18; paint-order: stroke; }
+.theatre .smoke { fill: #b6a992; }
 .theatre .strike-name {
-  fill: #4a3524;
-  stroke: #efe4c8;
+  fill: var(--glyph);
+  stroke: var(--halo);
   paint-order: stroke;
   text-anchor: middle;
   font-variant: small-caps;
@@ -333,7 +338,7 @@ body {
   font-size: 4.2rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #4a352433;
+  color: #ecdfc426;
   font-variant-numeric: tabular-nums;
 }
 
@@ -347,10 +352,10 @@ body {
 .realm.grown { animation: rising 1.6s ease-out; }
 
 /* A city the march passes: a temple glyph and its name, as the campaign atlases do it. */
-.theatre .town path { fill: #7a6327; stroke: #efe4c8; stroke-width: 20; paint-order: stroke; }
+.theatre .town path { fill: #d8b864; stroke: var(--halo); stroke-width: 20; paint-order: stroke; }
 .theatre .town text {
-  fill: #4a3524;
-  stroke: #efe4c8;
+  fill: var(--glyph);
+  stroke: var(--halo);
   paint-order: stroke;
   letter-spacing: 0.02em;
 }
