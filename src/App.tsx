@@ -53,7 +53,8 @@ export default function App() {
   const [missed, setMissed] = useState<string | null>(null)
   const [conflicts, setConflicts] = useState<Conflicts>({ battles: [], wars: [] })
   const [battle, setBattle] = useState<Battle | null>(null)
-  const [battleStory, setBattleStory] = useState<string | null | undefined>(undefined)
+  const [chosenWar, setChosenWar] = useState<War | null>(null)
+  const [story, setStory] = useState<string | null | undefined>(undefined)
   const [warHover, setWarHover] = useState<War | null>(null)
 
   useEffect(() => {
@@ -65,25 +66,31 @@ export default function App() {
   const fought = useMemo(() => battlesIn(conflicts.battles, year), [conflicts, year])
   const warring = useMemo(() => warsIn(conflicts.wars, year), [conflicts, year])
 
+  // Hovering a war previews who fought it; clicking one keeps that showing.
+  const litWar = warHover ?? chosenWar
   const atWar = useMemo(() => {
-    if (!warHover || !loaded) return new Set<string>()
+    if (!litWar || !loaded) return new Set<string>()
     return realmsAtWar(
-      warHover.sides,
+      litWar.sides,
       new Set(loaded.features.features.map((f) => f.properties.NAME)),
     )
-  }, [warHover, loaded])
+  }, [litWar, loaded])
 
+  // Only one of the two is ever open, so they share the one summary.
+  const reading = battle ?? chosenWar
   useEffect(() => {
-    setBattleStory(undefined)
-    if (!battle) return
+    setStory(undefined)
+    if (!reading) return
+    // Wars taken from Correlates of War have no Wikidata entity to read.
+    if (!/^Q\d+$/.test(reading.id)) return setStory(null)
     let current = true
-    loadSummary(battle.id)
-      .then((text) => current && setBattleStory(text ?? null))
-      .catch(() => current && setBattleStory(null))
+    loadSummary(reading.id)
+      .then((text) => current && setStory(text ?? null))
+      .catch(() => current && setStory(null))
     return () => {
       current = false
     }
-  }, [battle])
+  }, [reading])
 
   // A searched-for realm can only be selected once its own snapshot has arrived —
   // until then `loaded` still holds the year we came from.
@@ -220,6 +227,7 @@ export default function App() {
         }
         onSelect={(realm) => {
           setBattle(null)
+          setChosenWar(null)
           setSelected(realm)
         }}
         onBattleHover={(hit, at) =>
@@ -227,6 +235,7 @@ export default function App() {
         }
         onBattlePick={(hit) => {
           setSelected(null)
+          setChosenWar(null)
           setBattle(hit)
         }}
       />
@@ -246,9 +255,9 @@ export default function App() {
           <h1>{battle.name}</h1>
           <p className="sub">fought in {battle.year}</p>
           <div className="story">
-            {battleStory === undefined && <p className="note">Reading Wikipedia…</p>}
-            {battleStory === null && <p className="note">Wikipedia has no article for this one.</p>}
-            {battleStory && <p>{battleStory}</p>}
+            {story === undefined && <p className="note">Reading Wikipedia…</p>}
+            {story === null && <p className="note">Wikipedia has no article for this one.</p>}
+            {story && <p>{story}</p>}
             <p className="caveat">
               From{' '}
               <a
@@ -264,6 +273,53 @@ export default function App() {
         </aside>
       )}
 
+      {chosenWar && (
+        <aside className="panel">
+          <button className="close" onClick={() => setChosenWar(null)} aria-label="Close">
+            ×
+          </button>
+          <h1>{chosenWar.name}</h1>
+          <p className="sub">
+            {chosenWar.to ? `${chosenWar.from}–${chosenWar.to}` : `from ${chosenWar.from}`}
+          </p>
+          <div className="story">
+            {story === undefined && <p className="note">Reading Wikipedia…</p>}
+            {story === null && <p className="note">No article to read for this one.</p>}
+            {story && <p>{story}</p>}
+          </div>
+
+          <h2>Who fought</h2>
+          {chosenWar.sides.length ? (
+            <ul className="sides">
+              {chosenWar.sides.map((side) => (
+                <li key={side} className={atWar.has(side) ? 'onMap' : undefined}>
+                  {side}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="note">No belligerents recorded for this war.</p>
+          )}
+          <p className="caveat">
+            {chosenWar.source === 'wikidata' ? (
+              <>
+                From{' '}
+                <a
+                  href={`https://www.wikidata.org/wiki/${chosenWar.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Wikidata
+                </a>
+                . Verified source.
+              </>
+            ) : (
+              <>From the Correlates of War inter-state series. Verified source.</>
+            )}
+          </p>
+        </aside>
+      )}
+
       {warring.length > 0 && (
         <div className="wars" onMouseLeave={() => setWarHover(null)}>
           <h2>
@@ -273,8 +329,13 @@ export default function App() {
             {warring.slice(0, 8).map((war) => (
               <li
                 key={war.id}
-                className={war === warHover ? 'on' : undefined}
+                className={war === litWar ? 'on' : undefined}
                 onMouseEnter={() => setWarHover(war)}
+                onClick={() => {
+                  setSelected(null)
+                  setBattle(null)
+                  setChosenWar(war)
+                }}
               >
                 <span className="name">{war.name}</span>
                 <span className="span">

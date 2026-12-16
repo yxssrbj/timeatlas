@@ -183,6 +183,9 @@ const qidOf = (uri?: string) => uri?.split('/').pop()
 
 /** Which Wikipedia article each item has, if any. Asking SPARQL for the sitelink costs
  *  ten seconds on a busy country; this call answers in under one. */
+/** Wikidata's own one-line description, kept as a fallback for items with no article. */
+const blurbs = new Map<string, string>()
+
 async function articleTitles(qids: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>()
   if (!qids.length) return out
@@ -190,8 +193,9 @@ async function articleTitles(qids: string[]): Promise<Map<string, string>> {
     action: 'wbgetentities',
     format: 'json',
     origin: '*',
-    props: 'sitelinks',
+    props: 'sitelinks|descriptions',
     sitefilter: 'enwiki',
+    languages: 'en',
     ids: qids.join('|'),
   })
   const res = await fetch(`${WIKIDATA_API}?${params}`)
@@ -200,6 +204,8 @@ async function articleTitles(qids: string[]): Promise<Map<string, string>> {
   for (const [qid, entity] of Object.entries<any>(data?.entities ?? {})) {
     const title = entity?.sitelinks?.enwiki?.title
     if (title) out.set(qid, title)
+    const blurb = entity?.descriptions?.en?.value
+    if (blurb) blurbs.set(qid, blurb)
   }
   return out
 }
@@ -268,8 +274,9 @@ export async function loadSummary(qid: string): Promise<string | undefined> {
   if (!pending) {
     pending = articleTitles([qid]).then(async (titles) => {
       const title = titles.get(qid)
-      if (!title) return undefined
-      return (await wikipediaExtracts([title])).get(title)
+      // No article: Wikidata's own one-liner beats an empty panel.
+      if (!title) return blurbs.get(qid)
+      return (await wikipediaExtracts([title])).get(title) ?? blurbs.get(qid)
     })
     details.set(key, pending)
   }
