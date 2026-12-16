@@ -131,16 +131,38 @@ async function fetchRulers(qid: string): Promise<Ruler[]> {
     .filter((r) => r.name && !/^Q\d+$/.test(r.name))
 }
 
+/** Wikidata hangs a lot of non-events off a country: coins, stamps, medals and the
+ *  "1914 in Algeria" year articles. Asking SPARQL to exclude them costs ten times the
+ *  query, so read each item's type and drop them here instead. */
+const NOT_EVENTS = new Set([
+  'Q18340514', // events in a specific year or time period
+  'Q113813711', // coin type
+  'Q41207', // coin
+  'Q47433', // banknote
+  'Q37930', // postage stamp
+  'Q131647', // medal
+])
+
+const qidOf = (uri?: string) => uri?.split('/').pop()
+
 async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
   const rows = await sparql(`
-    SELECT ?e ?eLabel ?date WHERE {
+    SELECT ?e ?eLabel ?date ?type WHERE {
       ?e wdt:P17 wd:${qid} .
       { ?e wdt:P585 ?date } UNION { ?e wdt:P580 ?date }
       FILTER(YEAR(?date) >= ${year - 15} && YEAR(?date) <= ${year + 15})
+      OPTIONAL { ?e wdt:P31 ?type }
       SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
-    } LIMIT 200`)
+    } LIMIT 400`)
+
+  // An item can carry several types; one bad one disqualifies it.
+  const rejected = new Set(
+    rows.filter((r) => NOT_EVENTS.has(qidOf(r.type?.value) ?? '')).map((r) => r.e.value),
+  )
+
   const seen = new Set<string>()
   return rows
+    .filter((r) => !rejected.has(r.e.value))
     .map((r) => ({
       label: r.eLabel?.value as string,
       year: yearOf(r.date?.value) ?? year,

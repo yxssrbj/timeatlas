@@ -1,5 +1,6 @@
 import { feature } from 'topojson-client'
-import type { FeatureCollection, Geometry } from 'geojson'
+import { geoArea } from 'd3-geo'
+import type { Feature, FeatureCollection, Geometry } from 'geojson'
 
 /** Properties kept from Historical Basemaps (see scripts/fetch-borders.sh). */
 export type Realm = {
@@ -11,6 +12,24 @@ export type Realm = {
   wikipedia: string
 }
 export type RealmFeatures = FeatureCollection<Geometry, Realm>
+
+/** A ring wound the wrong way reads as "everything except this", which paints the whole
+ *  globe — India in the 1900 snapshot does exactly that. Each piece is judged on its own,
+ *  since flipping a whole feature would only break the pieces that were already fine. */
+export function fixWinding<F extends Feature<Geometry, any>>(f: F): F {
+  const inside_out = (rings: number[][][]) =>
+    geoArea({ type: 'Polygon', coordinates: rings }) > 2 * Math.PI
+
+  const g = f.geometry
+  // Some snapshots carry a feature with no geometry at all.
+  if (!g) return f
+  if (g.type === 'Polygon') {
+    if (inside_out(g.coordinates)) g.coordinates.forEach((ring) => ring.reverse())
+  } else if (g.type === 'MultiPolygon') {
+    for (const poly of g.coordinates) if (inside_out(poly)) poly.forEach((ring) => ring.reverse())
+  }
+  return f
+}
 
 let years: Promise<number[]> | undefined
 export const snapshotYears = (): Promise<number[]> =>
@@ -38,6 +57,7 @@ export function loadSnapshot(year: number): Promise<RealmFeatures> {
         // The source leaves NAME/SUBJECTO null on some polygons; fill them once here so
         // every consumer can treat them as strings.
         for (const f of fc.features) {
+          fixWinding(f)
           const p = f.properties
           p.NAME = p.NAME || p.SUBJECTO || 'Unclaimed'
           p.SUBJECTO = p.SUBJECTO || p.NAME

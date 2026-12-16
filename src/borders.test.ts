@@ -1,0 +1,59 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { geoArea } from 'd3-geo'
+import { fixWinding } from './borders.ts'
+
+const square = (ring: number[][]) => ({
+  type: 'Feature' as const,
+  properties: {},
+  geometry: { type: 'Polygon' as const, coordinates: [ring] },
+})
+
+test('a backwards ring is flipped back to its small side', () => {
+  // Wound the wrong way, so d3 reads it as the whole globe minus the square.
+  const backwards = square([
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+    [0, 0],
+  ])
+  assert.ok(geoArea(backwards) > 2 * Math.PI)
+  assert.ok(geoArea(fixWinding(backwards)) < 0.1)
+})
+
+test('a correctly wound ring is left alone', () => {
+  const fine = square([
+    [0, 0],
+    [0, 10],
+    [10, 10],
+    [10, 0],
+    [0, 0],
+  ])
+  const before = geoArea(fine)
+  assert.equal(geoArea(fixWinding(fine)), before)
+})
+
+test('only the inside-out piece of a multipolygon is flipped', () => {
+  const bad = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+    [0, 0],
+  ]
+  const good = [
+    [40, 0],
+    [40, 5],
+    [45, 5],
+    [45, 0],
+    [40, 0],
+  ]
+  const f = {
+    type: 'Feature' as const,
+    properties: {},
+    geometry: { type: 'MultiPolygon' as const, coordinates: [[bad], [good]] },
+  }
+  assert.ok(geoArea(f) > 2 * Math.PI)
+  assert.ok(geoArea(fixWinding(f)) < 0.1)
+})
