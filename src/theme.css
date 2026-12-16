@@ -4,7 +4,7 @@
 :root {
   --paper: #1a1d21;
   --paper-deep: #24282c;
-  --sea: #0d161d;
+  --sea: #091625;
   --ink: #ecdfc4;
   --ink-soft: #a89a80;
   --rule: #6d6250aa;
@@ -46,7 +46,9 @@ body {
 .sphere { fill: var(--sea); }
 .selected { fill-opacity: 0.5; }
 
-.terrain { image-rendering: auto; }
+/* A touch of lift on the photograph, so the greens and the sea read the way they do in
+   the documentary maps this is modelled on. */
+.terrain { filter: saturate(1.12) brightness(1.06) contrast(1.04); }
 
 /* The ground is a satellite photograph; a realm is a wash of colour laid over it, as the
    documentary maps do it, so the terrain still shows through. */
