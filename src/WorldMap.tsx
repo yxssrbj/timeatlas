@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { geoNaturalEarth1, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
-import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom'
+import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
 import type { Realm, RealmFeatures } from './borders'
 import { SEAS } from './seas'
@@ -37,11 +37,13 @@ function useSize(ref: React.RefObject<HTMLElement | null>) {
 type Props = {
   features: RealmFeatures | undefined
   selected: RealmFeature | null
+  /** Set by the search box: the realm to bring into view. */
+  focus: RealmFeature | null
   onHover: (realm: RealmFeature | null, at: { x: number; y: number }) => void
   onSelect: (realm: RealmFeature | null) => void
 }
 
-export default function WorldMap({ features, selected, onHover, onSelect }: Props) {
+export default function WorldMap({ features, selected, focus, onHover, onSelect }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const { width, height } = useSize(hostRef)
@@ -82,16 +84,37 @@ export default function WorldMap({ features, selected, onHover, onSelect }: Prop
     })
   }, [projection])
 
+  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>(null)
+
   useEffect(() => {
     if (!svgRef.current) return
     const behaviour = zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, 24])
       .on('zoom', (event) => setTransform(event.transform))
+    zoomRef.current = behaviour
     select(svgRef.current).call(behaviour)
     return () => {
       select(svgRef.current!).on('.zoom', null)
     }
   }, [])
+
+  // Bring a searched-for realm into view, filling a comfortable part of the screen.
+  useEffect(() => {
+    const svg = svgRef.current
+    const behaviour = zoomRef.current
+    if (!focus || !path || !svg || !behaviour || !width || !height) return
+    const [[x0, y0], [x1, y1]] = path.bounds(focus)
+    const span = Math.max(x1 - x0, 1)
+    const rise = Math.max(y1 - y0, 1)
+    const k = Math.max(1, Math.min(12, 0.55 * Math.min(width / span, height / rise)))
+    select(svg).call(
+      behaviour.transform,
+      zoomIdentity
+        .translate(width / 2, height / 2)
+        .scale(k)
+        .translate(-(x0 + x1) / 2, -(y0 + y1) / 2),
+    )
+  }, [focus, path, width, height])
 
   const k = transform.k
   // The whole group is scaled, so divide to keep type the same size on screen.

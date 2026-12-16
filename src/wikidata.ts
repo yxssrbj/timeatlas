@@ -75,6 +75,7 @@ export function rulersAt(all: Ruler[], year: number): Ruler[] {
 }
 
 const WIKIPEDIA = 'https://en.wikipedia.org/w/api.php'
+const WIKIDATA_API = 'https://www.wikidata.org/w/api.php'
 const SPARQL = 'https://query.wikidata.org/sparql'
 
 const titleFromUrl = (url: string): string | undefined => {
@@ -180,16 +181,36 @@ const NOT_EVENTS = new Set([
 
 const qidOf = (uri?: string) => uri?.split('/').pop()
 
+/** Which Wikipedia article each item has, if any. Asking SPARQL for the sitelink costs
+ *  ten seconds on a busy country; this call answers in under one. */
+async function articleTitles(qids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  if (!qids.length) return out
+  const params = new URLSearchParams({
+    action: 'wbgetentities',
+    format: 'json',
+    origin: '*',
+    props: 'sitelinks',
+    sitefilter: 'enwiki',
+    ids: qids.join('|'),
+  })
+  const res = await fetch(`${WIKIDATA_API}?${params}`)
+  if (!res.ok) return out
+  const data = await res.json()
+  for (const [qid, entity] of Object.entries<any>(data?.entities ?? {})) {
+    const title = entity?.sitelinks?.enwiki?.title
+    if (title) out.set(qid, title)
+  }
+  return out
+}
+
 async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
   const rows = await sparql(`
-    SELECT ?e ?eLabel ?eDescription ?date ?type ?title WHERE {
+    SELECT ?e ?eLabel ?eDescription ?date ?type WHERE {
       ?e wdt:P17 wd:${qid} .
       { ?e wdt:P585 ?date } UNION { ?e wdt:P580 ?date }
       FILTER(YEAR(?date) >= ${year - 15} && YEAR(?date) <= ${year + 15})
       OPTIONAL { ?e wdt:P31 ?type }
-      OPTIONAL {
-        ?article schema:about ?e ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title
-      }
       SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
     } LIMIT 400`)
 
@@ -206,7 +227,6 @@ async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
       year: yearOf(r.date?.value) ?? year,
       // Wikidata's own one-liner, used when there's no article to quote.
       summary: r.eDescription?.value as string | undefined,
-      article: r.title?.value as string | undefined,
       source: r.e.value as string,
       status: 'verified' as const,
     }))
@@ -216,14 +236,17 @@ async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
     .slice(0, 12)
     .sort((a, b) => a.year - b.year)
 
-  const extracts = await wikipediaExtracts(
-    picked.map((e) => e.article).filter((t): t is string => !!t),
+  const titles = await articleTitles(
+    picked.map((e) => qidOf(e.source) ?? '').filter(Boolean),
   ).catch(() => new Map<string, string>())
+  const extracts = await wikipediaExtracts([...titles.values()]).catch(
+    () => new Map<string, string>(),
+  )
 
-  return picked.map(({ article, ...event }) => ({
-    ...event,
-    summary: (article && extracts.get(article)) || event.summary,
-  }))
+  return picked.map((event) => {
+    const title = titles.get(qidOf(event.source) ?? '')
+    return { ...event, summary: (title && extracts.get(title)) || event.summary }
+  })
 }
 
 const pages = new Map<string, Promise<Page>>()

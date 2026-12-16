@@ -17,10 +17,11 @@ The border snapshots in `public/borders/` are committed, so a clone runs straigh
 
 ## Where it stands
 
-Working: the map with country and sea labels, the year slider (1500 → today, nearest
-snapshot shown in between), hover cards, pan and zoom, and a detail panel that pulls its
-summary from Wikipedia and its rulers, portraits and events from Wikidata.
+Everything planned for v1 is in: the map with country and sea labels, the year slider
+(1500 → today, nearest snapshot shown in between), hover cards, pan and zoom, a detail
+panel that pulls its summary from Wikipedia and its rulers, portraits and events from
+Wikidata, and a search box that takes a place, a person or a year.
 
-Next: the search bar.
+Next up is whatever looks best from [IDEAS.md](IDEAS.md).
 
 `npm test` runs the unit tests (node's own runner, no framework).

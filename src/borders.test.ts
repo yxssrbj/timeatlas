@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { geoArea } from 'd3-geo'
-import { fixWinding } from './borders.ts'
+import { biggestNamed, fixWinding } from './borders.ts'
 
 const square = (ring: number[][]) => ({
   type: 'Feature' as const,
@@ -56,4 +56,31 @@ test('only the inside-out piece of a multipolygon is flipped', () => {
   }
   assert.ok(geoArea(f) > 2 * Math.PI)
   assert.ok(geoArea(fixWinding(f)) < 0.1)
+})
+
+test('the largest piece wins when a snapshot repeats a name', () => {
+  const piece = (lon: number, size: number) => ({
+    type: 'Feature' as const,
+    properties: { NAME: 'Ottoman Empire', SUBJECTO: 'Ottoman Empire', wikipedia: '' },
+    geometry: {
+      type: 'Polygon' as const,
+      coordinates: [
+        [
+          [lon, 0],
+          [lon, size],
+          [lon + size, size],
+          [lon + size, 0],
+          [lon, 0],
+        ],
+      ],
+    },
+  })
+  const small = piece(0, 1)
+  const large = piece(40, 10)
+  const features = {
+    type: 'FeatureCollection' as const,
+    features: [small, large, { ...piece(80, 30), properties: { ...piece(80, 30).properties, NAME: 'Persia' } }],
+  }
+  assert.equal(biggestNamed(features, 'Ottoman Empire'), large)
+  assert.equal(biggestNamed(features, 'Nowhere'), undefined)
 })

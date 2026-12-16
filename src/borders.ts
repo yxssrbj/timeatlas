@@ -13,6 +13,13 @@ export type Realm = {
 }
 export type RealmFeatures = FeatureCollection<Geometry, Realm>
 
+/** One realm and the snapshot years it appears in (see scripts/build-names.mjs). */
+export type RealmName = { name: string; years: number[] }
+
+let names: Promise<RealmName[]> | undefined
+export const realmNames = (): Promise<RealmName[]> =>
+  (names ??= fetch('borders/names.json').then((r) => r.json()))
+
 /** A ring wound the wrong way reads as "everything except this", which paints the whole
  *  globe — India in the 1900 snapshot does exactly that. Each piece is judged on its own,
  *  since flipping a whole feature would only break the pieces that were already fine. */
@@ -29,6 +36,17 @@ export function fixWinding<F extends Feature<Geometry, any>>(f: F): F {
     for (const poly of g.coordinates) if (inside_out(poly)) poly.forEach((ring) => ring.reverse())
   }
   return f
+}
+
+/** Several pieces of a snapshot can share a name; the largest is the one to show. */
+export function biggestNamed(
+  features: RealmFeatures,
+  name: string,
+): Feature<Geometry, Realm> | undefined {
+  let best: Feature<Geometry, Realm> | undefined
+  for (const f of features.features)
+    if (f.properties.NAME === name && (!best || geoArea(f) > geoArea(best))) best = f
+  return best
 }
 
 let years: Promise<number[]> | undefined

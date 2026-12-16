@@ -21,4 +21,5 @@ for y in "${YEARS[@]}"; do
 done
 
 printf '%s\n' "${YEARS[@]}" | python3 -c "import sys,json;print(json.dumps([int(l) for l in sys.stdin]))" > "$OUT/index.json"
+node "$(dirname "$0")/build-names.mjs"
 echo "done → $OUT"

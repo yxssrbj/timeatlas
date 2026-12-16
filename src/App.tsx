@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
+import SearchBar from './SearchBar'
 import WorldMap, { type RealmFeature } from './WorldMap'
-import { loadSnapshot, nearestSnapshot, snapshotYears, type RealmFeatures } from './borders'
+import {
+  biggestNamed,
+  loadSnapshot,
+  nearestSnapshot,
+  realmNames,
+  snapshotYears,
+  type RealmFeatures,
+  type RealmName,
+} from './borders'
+import { placePerson, type Suggestion } from './search'
 import { loadEvents, loadPage, loadRulers, type HistEvent, type Page, type Ruler } from './wikidata'
 
 const FIRST = 1500
@@ -9,17 +19,57 @@ const LAST = new Date().getFullYear()
 export default function App() {
   const [year, setYear] = useState(1700)
   const [snapshots, setSnapshots] = useState<number[]>([])
-  const [features, setFeatures] = useState<RealmFeatures>()
+  const [loaded, setLoaded] = useState<{ year: number; features: RealmFeatures }>()
   const [hover, setHover] = useState<{ realm: RealmFeature; x: number; y: number } | null>(null)
   const [selected, setSelected] = useState<RealmFeature | null>(null)
   const [page, setPage] = useState<Page | null>(null)
   const [rulers, setRulers] = useState<Ruler[] | null>(null)
   const [events, setEvents] = useState<HistEvent[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [names, setNames] = useState<RealmName[]>([])
+  /** A realm the search is waiting to select, once its snapshot has loaded. */
+  const [wanted, setWanted] = useState<{ name: string; year: number } | null>(null)
+  const [focus, setFocus] = useState<RealmFeature | null>(null)
+  const [looking, setLooking] = useState(false)
+  const [missed, setMissed] = useState<string | null>(null)
 
   useEffect(() => {
     snapshotYears().then(setSnapshots)
+    realmNames().then(setNames).catch(() => {})
   }, [])
+
+  // A searched-for realm can only be selected once its own snapshot has arrived —
+  // until then `loaded` still holds the year we came from.
+  useEffect(() => {
+    if (!loaded || !wanted || loaded.year !== wanted.year) return
+    const match = biggestNamed(loaded.features, wanted.name)
+    if (match) {
+      setSelected(match)
+      setFocus(match)
+    }
+    setWanted(null)
+  }, [loaded, wanted])
+
+  const pick = async (hit: Suggestion) => {
+    setMissed(null)
+    if (hit.kind === 'year') return setYear(hit.year)
+    if (hit.kind === 'realm') {
+      setYear(hit.year)
+      setWanted({ name: hit.name, year: hit.year })
+      return
+    }
+    setLooking(true)
+    try {
+      const placed = await placePerson(hit.qid, names)
+      if (!placed) return setMissed(`Nothing on the map ties ${hit.label} to a place and year.`)
+      setYear(placed.year)
+      setWanted({ name: placed.name, year: placed.year })
+    } catch {
+      setMissed("Couldn't reach Wikidata just now.")
+    } finally {
+      setLooking(false)
+    }
+  }
 
   const shown = snapshots.length ? nearestSnapshot(year, snapshots) : null
 
@@ -29,7 +79,7 @@ export default function App() {
     // The old selection belongs to the old snapshot's geometry, so drop it.
     setSelected(null)
     loadSnapshot(shown).then((f) => {
-      if (current) setFeatures(f)
+      if (current) setLoaded({ year: shown, features: f })
     })
     return () => {
       current = false
@@ -77,9 +127,19 @@ export default function App() {
 
   return (
     <div className="app">
+      <SearchBar
+        index={names}
+        year={year}
+        lastYear={LAST}
+        busy={looking}
+        missed={missed}
+        onPick={pick}
+      />
+
       <WorldMap
-        features={features}
+        features={loaded?.features}
         selected={selected}
+        focus={focus}
         onHover={(realm, at) => setHover(realm ? { realm, ...at } : null)}
         onSelect={setSelected}
       />
