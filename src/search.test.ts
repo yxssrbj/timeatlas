@@ -51,3 +51,15 @@ test('a jurisdiction resolves to a realm the map draws', () => {
   assert.equal(bestRealmFor('Kingdom of France', index)?.name, 'Kingdom of France')
   assert.equal(bestRealmFor('France', index)?.name, 'France')
 })
+
+test('a realm named inside a longer label is found', () => {
+  assert.equal(bestRealmFor('Republic of France', index)?.name, 'France')
+})
+
+test('a name buried inside another word is not a match', () => {
+  // "Ottoman Turkish" holds the letters of "Oman", which used to send the map to the Gulf.
+  // Nothing here is the right answer, so nothing is the right result.
+  const withOman = [...index, { name: 'Oman', years: [1700] }]
+  assert.equal(bestRealmFor('Ottoman Turkish', withOman), undefined)
+  assert.equal(bestRealmFor('Ottoman cuisine', [{ name: 'Oman', years: [1700] }]), undefined)
+})

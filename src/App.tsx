@@ -19,7 +19,7 @@ import {
   type Conflicts,
   type War,
 } from './conflicts'
-import { placePerson, type Suggestion } from './search'
+import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
 import {
   loadEvents,
   loadPage,
@@ -105,14 +105,29 @@ export default function App() {
       setWanted({ name: hit.name, year: hit.year })
       return
     }
+    // The pick may itself be a place the map draws, in which case there's nothing to ask.
+    const itself = bestRealmFor(hit.label, names)
+    if (itself) {
+      const when = nearestYear(itself.years, year)
+      setYear(when)
+      setWanted({ name: itself.name, year: when })
+      return
+    }
     setLooking(true)
     try {
       const placed = await placePerson(hit.qid, names)
-      if (!placed) return setMissed(`Nothing on the map ties ${hit.label} to a place and year.`)
+      if (!placed) {
+        setMissed(`Nothing on the map ties ${hit.label} to a place and a year.`)
+        return
+      }
       setYear(placed.year)
       setWanted({ name: placed.name, year: placed.year })
-    } catch {
-      setMissed("Couldn't reach Wikidata just now.")
+    } catch (why) {
+      setMissed(
+        why instanceof DOMException && why.name === 'TimeoutError'
+          ? 'Wikidata took too long to answer. Try again in a moment.'
+          : "Couldn't reach Wikidata just now.",
+      )
     } finally {
       setLooking(false)
     }

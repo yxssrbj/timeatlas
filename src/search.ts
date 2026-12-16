@@ -1,4 +1,5 @@
 import type { RealmName } from './borders'
+import { mentionsWord } from './text.ts'
 
 export type YearHit = { kind: 'year'; label: string; note: string; year: number }
 export type RealmHit = { kind: 'realm'; label: string; note: string; year: number; name: string }
@@ -47,18 +48,33 @@ export function matchRealms(
     })
 }
 
-/** Match a Wikidata jurisdiction ("Kingdom of France") to a realm the map actually draws. */
+/** Match a Wikidata name ("Kingdom of France") to a realm the map actually draws. */
 export function bestRealmFor(label: string, index: RealmName[]): RealmName | undefined {
   const want = label.trim().toLowerCase()
-  if (!want) return undefined
-  return (
-    index.find((e) => e.name.toLowerCase() === want) ??
-    index.find((e) => want.includes(e.name.toLowerCase()) && e.name.length > 3) ??
-    index.find((e) => e.name.toLowerCase().includes(want))
-  )
+  if (want.length < 3) return undefined
+
+  const exact = index.find((e) => e.name.toLowerCase() === want)
+  if (exact) return exact
+
+  // A realm named inside the label — "France" within "Kingdom of France". The longest
+  // such name is the most specific one.
+  const named = index
+    .filter((e) => e.name.length > 3 && mentionsWord(e.name, want))
+    .sort((a, b) => b.name.length - a.name.length)
+  if (named.length) return named[0]
+
+  // The other way round: the label named inside a realm, where the shortest wins.
+  return index
+    .filter((e) => mentionsWord(want, e.name))
+    .sort((a, b) => a.name.length - b.name.length)[0]
 }
 
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php'
+
+/** Nothing in the search box may hang: a lookup that stalls has to say so. */
+const SECONDS = 15
+const bounded = (url: string, init?: RequestInit) =>
+  fetch(url, { ...init, signal: AbortSignal.timeout(SECONDS * 1000) })
 
 export async function searchEntities(query: string): Promise<PersonHit[]> {
   const params = new URLSearchParams({
@@ -71,7 +87,7 @@ export async function searchEntities(query: string): Promise<PersonHit[]> {
     limit: '5',
     search: query,
   })
-  const res = await fetch(`${WIKIDATA_API}?${params}`)
+  const res = await bounded(`${WIKIDATA_API}?${params}`)
   if (!res.ok) return []
   const data = await res.json()
   return (data?.search ?? []).map((hit: any) => ({
@@ -95,7 +111,7 @@ export async function placePerson(qid: string, index: RealmName[]): Promise<Plac
         OPTIONAL { wd:${qid} wdt:P569 ?born } OPTIONAL { wd:${qid} wdt:P570 ?died } }
       SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
     } LIMIT 40`
-  const res = await fetch(
+  const res = await bounded(
     `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(query)}`,
     { headers: { Accept: 'application/sparql-results+json' } },
   )

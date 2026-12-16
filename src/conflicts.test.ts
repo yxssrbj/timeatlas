@@ -48,4 +48,5 @@ test('belligerents are matched to realms on the map, loosely', () => {
 
 test('a belligerent with no realm on the map is left out', () => {
   assert.deepEqual([...realmsAtWar(['Atlantis'], ['France'])], [])
+  assert.deepEqual([...realmsAtWar(['Ottoman Empire'], ['Oman'])], [])
 })

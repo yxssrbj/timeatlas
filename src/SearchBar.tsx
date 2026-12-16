@@ -83,9 +83,10 @@ export default function SearchBar({ index, year, lastYear, busy, missed, onPick 
         onKeyDown={onKey}
       />
       {busy && <span className="working">looking…</span>}
-      {open && (hits.length > 0 || missed) && (
+      {/* Outside the dropdown: a miss has to be readable after the list has closed. */}
+      {missed && !busy && <p className="miss">{missed}</p>}
+      {open && hits.length > 0 && (
         <ul className="hits">
-          {missed && !hits.length && <li className="miss">{missed}</li>}
           {hits.map((hit, i) => (
             <li
               key={`${hit.kind}-${hit.label}-${i}`}

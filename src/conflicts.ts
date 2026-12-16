@@ -1,4 +1,5 @@
 /** Battles and wars, built at release time by scripts/build-conflicts.mjs. */
+import { mentionsWord } from './text.ts'
 
 export type Battle = { id: string; name: string; year: number; lon: number; lat: number }
 
@@ -38,7 +39,7 @@ export function realmsAtWar(sides: string[], onMap: Iterable<string>): Set<strin
     const want = side.toLowerCase()
     const match =
       realms.find((r) => r.toLowerCase() === want) ??
-      realms.find((r) => r.toLowerCase().includes(want) || want.includes(r.toLowerCase()))
+      realms.find((r) => mentionsWord(want, r) || mentionsWord(r, want))
     if (match) hit.add(match)
   }
   return hit
