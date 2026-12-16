@@ -25,7 +25,13 @@ Everything planned for v1 is in: the map with country and sea labels, the year s
 panel that pulls its summary from Wikipedia and its rulers, portraits and events from
 Wikidata, a search box that takes a place, a person or a year, and a conflict layer:
 battle pins for the year on the slider, and the wars underway listed in the corner —
-hover one to tint the realms that were fighting it.
+hover one to tint the realms that were fighting it, click it to watch small figures march
+from each side toward the fighting, with smoke where the battles were.
+
+Those figures are silhouettes from [game-icons.net](https://game-icons.net), CC BY 3.0, by
+Delapouite, Lorc, Skoll, Cathelineau and Quoting. They are a stylised reading of a war, not
+a reconstruction: the sources say who fought, where and when, and nothing about routes or
+numbers.
 
 Next up is whatever looks best from [IDEAS.md](IDEAS.md).
 

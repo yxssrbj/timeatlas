@@ -1,5 +1,5 @@
 /** Battles and wars, built at release time by scripts/build-conflicts.mjs. */
-import { mentionsWord } from './text.ts'
+import { namesMatch } from './text.ts'
 
 export type Battle = { id: string; name: string; year: number; lon: number; lat: number }
 
@@ -32,15 +32,17 @@ export const warsIn = (wars: War[], year: number): War[] =>
 
 /** Which realms on the map a war's belligerents correspond to. Names drift between
  *  sources ("Turkey" for the Ottoman Empire), so an unmatched side is simply left out. */
-export function realmsAtWar(sides: string[], onMap: Iterable<string>): Set<string> {
+export function matchSides(sides: string[], onMap: Iterable<string>): Map<string, string> {
   const realms = [...onMap]
-  const hit = new Set<string>()
+  const found = new Map<string, string>()
   for (const side of sides) {
     const want = side.toLowerCase()
     const match =
-      realms.find((r) => r.toLowerCase() === want) ??
-      realms.find((r) => mentionsWord(want, r) || mentionsWord(r, want))
-    if (match) hit.add(match)
+      realms.find((r) => r.toLowerCase() === want) ?? realms.find((r) => namesMatch(want, r))
+    if (match) found.set(side, match)
   }
-  return hit
+  return found
 }
+
+export const realmsAtWar = (sides: string[], onMap: Iterable<string>): Set<string> =>
+  new Set(matchSides(sides, onMap).values())

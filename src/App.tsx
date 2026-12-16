@@ -13,6 +13,7 @@ import {
 import {
   battlesIn,
   loadConflicts,
+  matchSides,
   realmsAtWar,
   warsIn,
   type Battle,
@@ -20,6 +21,7 @@ import {
   type War,
 } from './conflicts'
 import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
+import { CREDITS } from './figures.ts'
 import {
   loadEvents,
   loadPage,
@@ -68,6 +70,18 @@ export default function App() {
 
   // Hovering a war previews who fought it; clicking one keeps that showing.
   const litWar = warHover ?? chosenWar
+
+  /** Which of a war's belligerents the map can actually draw, by the name the war uses. */
+  const drawable = useMemo(
+    () =>
+      chosenWar && loaded
+        ? matchSides(
+            chosenWar.sides,
+            new Set(loaded.features.features.map((f) => f.properties.NAME)),
+          )
+        : new Map<string, string>(),
+    [chosenWar, loaded],
+  )
   const atWar = useMemo(() => {
     if (!litWar || !loaded) return new Set<string>()
     return realmsAtWar(
@@ -211,6 +225,7 @@ export default function App() {
         focus={focus}
         battles={fought}
         atWar={atWar}
+        year={year}
         onHover={(realm, at) =>
           setHover(
             realm
@@ -292,7 +307,7 @@ export default function App() {
           {chosenWar.sides.length ? (
             <ul className="sides">
               {chosenWar.sides.map((side) => (
-                <li key={side} className={atWar.has(side) ? 'onMap' : undefined}>
+                <li key={side} className={drawable.has(side) ? 'onMap' : undefined}>
                   {side}
                 </li>
               ))}
@@ -300,6 +315,10 @@ export default function App() {
           ) : (
             <p className="note">No belligerents recorded for this war.</p>
           )}
+          <p className="caveat">
+            The figures on the map are a stylised reading: the sources give who fought,
+            where and when, never the road an army took or how many walked it. {CREDITS}
+          </p>
           <p className="caveat">
             {chosenWar.source === 'wikidata' ? (
               <>

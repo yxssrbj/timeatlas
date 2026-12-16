@@ -46,6 +46,18 @@ test('belligerents are matched to realms on the map, loosely', () => {
   )
 })
 
+test('the same country styled differently still matches', () => {
+  const onMap = ['French Empire', 'Russian Empire', 'Oman']
+  assert.deepEqual([...realmsAtWar(['French First Empire'], onMap)], ['French Empire'])
+  assert.deepEqual([...realmsAtWar(['Russia'], onMap)], ['Russian Empire'])
+  assert.deepEqual([...realmsAtWar(['First French Empire'], ['France'])], ['France'])
+  // Near-alike names that are nowhere near each other.
+  assert.deepEqual([...realmsAtWar(['Austria'], ['Australia'])], [])
+  assert.deepEqual([...realmsAtWar(['Niger'], ['Nigeria'])], [])
+  // Not every near-miss is a match: these are three different places.
+  assert.deepEqual([...realmsAtWar(['Ottoman Empire', 'Empire of Brazil'], onMap)], [])
+})
+
 test('a belligerent with no realm on the map is left out', () => {
   assert.deepEqual([...realmsAtWar(['Atlantis'], ['France'])], [])
   assert.deepEqual([...realmsAtWar(['Ottoman Empire'], ['Oman'])], [])

@@ -267,6 +267,20 @@ body {
 .wars .span { color: var(--ink-soft); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
 .wars .more { margin: 0.3rem 0 0 0.25rem; font-size: 0.74rem; color: var(--ink-soft); font-style: italic; }
 
+/* --- the moving war ---------------------------------------------------
+   Dark, desaturated pigment: these sit on parchment, not on a screen. */
+
+.theatre { pointer-events: none; }
+.theatre .side-0 path { fill: #8c2f28; }
+.theatre .side-1 path { fill: #2f5a6e; }
+.theatre .side-2 path { fill: #7a6327; }
+.theatre .column path { stroke: #efe4c8; stroke-width: 14; paint-order: stroke; }
+.theatre .puff {
+  fill: #d9cdb480;
+  stroke: #6b5b45;
+  vector-effect: non-scaling-stroke;
+}
+
 /* Belligerents in the war panel; the ones the map can draw are marked. */
 .sides { list-style: none; margin: 0 0 0.9rem; padding: 0; }
 .sides li {

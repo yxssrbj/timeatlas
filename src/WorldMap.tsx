@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoCentroid, geoContains, geoNaturalEarth1, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
 import type { Realm, RealmFeatures } from './borders'
 import type { Battle } from './conflicts'
 import { SEAS } from './seas'
+import Theatre from './Theatre.tsx'
+import { buildScene, type Point } from './theatre.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
 
@@ -41,8 +43,9 @@ type Props = {
   /** Set by the search box: the realm to bring into view. */
   focus: RealmFeature | null
   battles: Battle[]
-  /** Realms fighting the war under the pointer. */
+  /** Realms fighting the war under the pointer, and the year they're fighting in. */
   atWar: Set<string>
+  year: number
   onBattleHover: (battle: Battle | null, at: { x: number; y: number }) => void
   onBattlePick: (battle: Battle) => void
   onHover: (realm: RealmFeature | null, at: { x: number; y: number }) => void
@@ -55,6 +58,7 @@ export default function WorldMap({
   focus,
   battles,
   atWar,
+  year,
   onHover,
   onSelect,
   onBattleHover,
@@ -99,6 +103,20 @@ export default function WorldMap({
       return at ? [{ ...sea, x: at[0], y: at[1] }] : []
     })
   }, [projection])
+
+  /** The lit war's scene: where each side stands, and which battles belong to it. */
+  const scene = useMemo(() => {
+    if (!features || !path || atWar.size < 1) return null
+    const sides = [...atWar].flatMap((name) => {
+      const pieces = features.features.filter((f) => f.properties.NAME === name)
+      const biggest = pieces.sort((a, b) => path.area(b) - path.area(a))[0]
+      if (!biggest) return []
+      const at = geoCentroid(biggest) as Point
+      return Number.isNaN(at[0]) ? [] : [{ name, at }]
+    })
+    const atSea = (p: Point) => !features.features.some((f) => geoContains(f, p))
+    return buildScene(year, sides, battles, atSea)
+  }, [features, path, atWar, year, battles])
 
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>(null)
 
@@ -237,6 +255,10 @@ export default function WorldMap({
                 )
               })}
             </g>
+
+            {scene && projection && (
+              <Theatre scene={scene} projection={projection} size={type(20)} />
+            )}
 
             <g className="labels">
               {placed.map((label) => (
