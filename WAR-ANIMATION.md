@@ -84,15 +84,27 @@ ourselves, which is maybe fifty lines.
 
 | Option | What it would give us | Verdict |
 |--------|----------------------|---------|
-| **d3-geo, d3-interpolate** (have d3 already) | great-circle routes, projection, easing | **Use.** `d3-interpolate` is a small addition if we want nicer easing |
-| **game-icons.net** | a few thousand CC-licensed flat silhouettes: soldiers, cavalry, ships, tanks | **Likely use**, with an attribution line. Licence and exact icons to be confirmed before we pull anything in |
+| **d3-geo** (already a dependency) | great-circle routes via `geoInterpolate`, projection, centroids | **Use.** Nothing to add |
+| **game-icons.net** | ~4,000 flat silhouettes — soldiers, cavalry, ships, tanks, cannon — SVG, from the `game-icons/icons` repo | **Use.** CC BY 3.0: each icon credits its own author, so the credit line names the authors of the ten we take and links the site |
+| **d3-interpolate** | easing and tweening | **Skip.** Already present under d3, but a position along a route is `geoInterpolate(a, b)(t)` and easing is one line — not worth a direct dependency |
 | **PixiJS** | WebGL sprites, thousands at once | **No**, unless SVG stutters, which at twenty figures it won't |
-| **deck.gl** (ArcLayer, TripsLayer) | animated arcs and trips, built for exactly this motion | **No.** Brings its own WebGL viewport and projection, would fight our d3 projection and the parchment look |
+| **deck.gl** (ArcLayer, TripsLayer) | animated arcs and trips, built for exactly this motion | **No.** Its layers assume a web-mercator viewport over a basemap; the custom-projection view is planar and isn't documented to take a d3 projection. It would fight both our projection and the parchment look |
 | **GSAP, anime.js, Framer Motion** | timelines and easing | **No.** A rAF loop covers everything here |
 | **Lottie** | designer-made animations played back | **No.** Needs After Effects to author |
 
-Nothing above has been re-checked against current versions and licences — do that in the
-first step, before writing code against any of it.
+### Is there a repo that already does this?
+
+Looked, and no — not as something we could build on:
+
+- **orbat-mapper** — an order-of-battle web app, not a library to import.
+- **WarSimulations** (MIT) — draws animated attack and movement arrows, but it's Python and
+  simulates battles rather than replaying historical ones. Worth a look for how it styles
+  the arrows, nothing more.
+- **The American Battlefield Trust animated maps** — the thing we're aiming at visually, but
+  hand-authored video, not code.
+
+The pattern across all of them: the mapping is a library, the animation is custom. That's
+what this plan does.
 
 ## Honesty, since this is a history app
 
@@ -103,7 +115,7 @@ the event sources, and the number of figures never implies a number of troops.
 
 ## Build order
 
-1. Re-check the libraries and the icon licence; pick the ten silhouettes.
+1. Pick the ten silhouettes from `game-icons/icons` and write the credit line.
 2. `figures.ts` — the paths and the era table. Static render, no motion.
 3. `theatre.ts` — the pure scene function: war plus year gives routes, figures, timings.
    Tested.
