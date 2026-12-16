@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { geoCentroid, geoContains, geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoCentroid, geoContains, geoEquirectangular, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
@@ -78,9 +78,11 @@ export default function WorldMap({
   const { width, height } = useSize(hostRef)
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity)
 
+  // Equirectangular, because the satellite basemap under the borders is drawn that way:
+  // in this projection it is simply a rectangle, with no pixel-by-pixel reprojection.
   const projection = useMemo(() => {
     if (!width || !height) return null
-    return geoNaturalEarth1().fitExtent(
+    return geoEquirectangular().fitExtent(
       [
         [8, 8],
         [width - 8, height - 8],
@@ -88,6 +90,14 @@ export default function WorldMap({
       { type: 'Sphere' },
     )
   }, [width, height])
+
+  /** Where the whole world sits on screen, so the basemap image can be laid over it. */
+  const frame = useMemo(() => {
+    if (!projection) return null
+    const [x0, y0] = projection([-180, 90]) ?? [0, 0]
+    const [x1, y1] = projection([180, -90]) ?? [0, 0]
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+  }, [projection])
 
   const path = useMemo(() => (projection ? geoPath(projection) : null), [projection])
 
@@ -235,6 +245,17 @@ export default function WorldMap({
         {path && (
           <g transform={transform.toString()}>
             <path className="sphere" d={path({ type: 'Sphere' }) ?? undefined} />
+            {frame && (
+              <image
+                className="terrain"
+                href="basemap.jpg"
+                x={frame.x}
+                y={frame.y}
+                width={frame.width}
+                height={frame.height}
+                preserveAspectRatio="none"
+              />
+            )}
             {features?.features.map((realm, i) => (
               <path
                 key={`${realm.properties.NAME}-${i}`}
