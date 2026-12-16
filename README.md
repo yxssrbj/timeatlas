@@ -17,7 +17,10 @@ The border snapshots in `public/borders/` are committed, so a clone runs straigh
 
 ## Where it stands
 
-Working: the map, the year slider (1500 → today, nearest snapshot shown in between), hover
-cards, the detail panel, pan and zoom.
+Working: the map with country and sea labels, the year slider (1500 → today, nearest
+snapshot shown in between), hover cards, pan and zoom, and a detail panel that pulls its
+summary from Wikipedia and its rulers, portraits and events from Wikidata.
 
-Next: Wikidata for events, rulers and portraits in the panel, then the search bar.
+Next: the search bar.
+
+`npm test` runs the unit tests (node's own runner, no framework).

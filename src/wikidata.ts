@@ -1,0 +1,180 @@
+import type { Realm } from './borders'
+
+export type Ruler = {
+  name: string
+  /** The office held, e.g. "sultan of the Ottoman Empire". */
+  title?: string
+  image?: string
+  from?: number
+  to?: number
+  /** 0 named on the state itself, 1 head of state, 2 head of government. */
+  rank: number
+}
+
+export type HistEvent = {
+  label: string
+  year: number
+  /** Where it came from — every event carries provenance (see PLAN.md). */
+  source: string
+  status: 'verified' | 'community'
+}
+
+/** The Wikipedia half: one quick call, so the panel has something to show at once. */
+export type Page = { title: string; qid?: string; extract?: string; thumbnail?: string }
+
+/** The Wikidata half: slower queries, filled in behind the page. */
+export type Detail = { rulers: Ruler[]; events: HistEvent[] }
+
+/** Keep the ruler shown next to the year the user is looking at. */
+export function rulersAt(all: Ruler[], year: number): Ruler[] {
+  const dated = all.filter((r) => r.from !== undefined || r.to !== undefined)
+  const covering = dated.filter((r) => (r.from ?? -Infinity) <= year && year <= (r.to ?? Infinity))
+  // Many entries carry no dates at all; rather than show nothing, fall back to those.
+  const picked = covering.length ? covering : all.filter((r) => !dated.includes(r))
+  const seen = new Set<string>()
+  return [...picked]
+    // Sovereigns before ministers, so the person who actually reigned comes first.
+    .sort((a, b) => a.rank - b.rank)
+    .filter((r) => !seen.has(r.name) && seen.add(r.name))
+    .slice(0, 4)
+}
+
+const WIKIPEDIA = 'https://en.wikipedia.org/w/api.php'
+const SPARQL = 'https://query.wikidata.org/sparql'
+
+const titleFromUrl = (url: string): string | undefined => {
+  const m = /\/wiki\/(.+)$/.exec(url)
+  return m ? decodeURIComponent(m[1]) : undefined
+}
+
+async function wikipediaPage(realm: Realm) {
+  const direct = realm.wikipedia ? titleFromUrl(realm.wikipedia) : undefined
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    origin: '*',
+    redirects: '1',
+    prop: 'pageprops|extracts|pageimages',
+    exintro: '1',
+    explaintext: '1',
+    exsentences: '3',
+    pithumbsize: '320',
+    ...(direct ? { titles: direct } : { generator: 'search', gsrsearch: realm.NAME, gsrlimit: '1' }),
+  })
+  const res = await fetch(`${WIKIPEDIA}?${params}`)
+  if (!res.ok) throw new Error(`wikipedia ${res.status}`)
+  const data = await res.json()
+  const page: any = Object.values(data?.query?.pages ?? {})[0]
+  if (!page || page.missing !== undefined) return undefined
+  return {
+    title: page.title as string,
+    qid: page.pageprops?.wikibase_item as string | undefined,
+    extract: page.extract as string | undefined,
+    thumbnail: page.thumbnail?.source as string | undefined,
+  }
+}
+
+async function sparql(query: string): Promise<any[]> {
+  const res = await fetch(`${SPARQL}?format=json&query=${encodeURIComponent(query)}`, {
+    headers: { Accept: 'application/sparql-results+json' },
+  })
+  if (!res.ok) throw new Error(`wikidata ${res.status}`)
+  const data = await res.json()
+  return data?.results?.bindings ?? []
+}
+
+const yearOf = (iso?: string): number | undefined => {
+  if (!iso) return undefined
+  // Wikidata writes years before 1 CE as "-0044-...", so keep the sign.
+  const m = /^(-?\d+)/.exec(iso)
+  return m ? Number(m[1]) : undefined
+}
+
+const RULER_TAIL = `
+      OPTIONAL { ?st pq:P580 ?start }
+      OPTIONAL { ?st pq:P582 ?end }
+      OPTIONAL { ?who wdt:P18 ?img }
+      SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }`
+
+async function fetchRulers(qid: string): Promise<Ruler[]> {
+  // Modern states name their head of state on the state itself; historical ones usually
+  // don't, and are only reachable through the offices that answered to them. Offices are
+  // ranked so a sovereign outranks a minister who served the same year.
+  const onTheState = `
+    SELECT ?whoLabel ?posLabel ?img ?start ?end WHERE {
+      wd:${qid} p:P35 ?st . ?st ps:P35 ?who .${RULER_TAIL}
+    } LIMIT 200`
+  const throughOffices = `
+    SELECT ?whoLabel ?posLabel ?img ?start ?end ?rank WHERE {
+      VALUES (?kind ?rank) { (wd:Q48352 1) (wd:Q2285706 2) }
+      ?pos wdt:P1001 wd:${qid} ; wdt:P279* ?kind .
+      ?who p:P39 ?st . ?st ps:P39 ?pos .${RULER_TAIL}
+    } LIMIT 400`
+
+  const read = (rows: any[], fallbackRank: number): Ruler[] =>
+    rows.map((r) => ({
+      name: r.whoLabel?.value as string,
+      title: r.posLabel?.value as string | undefined,
+      image: r.img?.value as string | undefined,
+      from: yearOf(r.start?.value),
+      to: yearOf(r.end?.value),
+      rank: r.rank ? Number(r.rank.value) : fallbackRank,
+    }))
+
+  const [onState, offices] = await Promise.all([
+    sparql(onTheState).catch(() => []),
+    sparql(throughOffices).catch(() => []),
+  ])
+
+  return [...read(onState, 0), ...read(offices, 1)]
+    // Unlabelled items come back as bare Q-ids, which say nothing to a reader.
+    .filter((r) => r.name && !/^Q\d+$/.test(r.name))
+}
+
+async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
+  const rows = await sparql(`
+    SELECT ?e ?eLabel ?date WHERE {
+      ?e wdt:P17 wd:${qid} .
+      { ?e wdt:P585 ?date } UNION { ?e wdt:P580 ?date }
+      FILTER(YEAR(?date) >= ${year - 15} && YEAR(?date) <= ${year + 15})
+      SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+    } LIMIT 200`)
+  const seen = new Set<string>()
+  return rows
+    .map((r) => ({
+      label: r.eLabel?.value as string,
+      year: yearOf(r.date?.value) ?? year,
+      source: r.e.value as string,
+      status: 'verified' as const,
+    }))
+    // Unlabelled items come back as bare Q-ids, which say nothing to a reader.
+    .filter((e) => e.label && !/^Q\d+$/.test(e.label) && !seen.has(e.label) && seen.add(e.label))
+    .sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year))
+    .slice(0, 12)
+    .sort((a, b) => a.year - b.year)
+}
+
+const pages = new Map<string, Promise<Page>>()
+const details = new Map<string, Promise<Detail>>()
+
+export function loadPage(realm: Realm): Promise<Page> {
+  let pending = pages.get(realm.NAME)
+  if (!pending) {
+    pending = wikipediaPage(realm).then((page) => page ?? { title: realm.NAME })
+    pages.set(realm.NAME, pending)
+  }
+  return pending
+}
+
+export function loadDetail(qid: string, year: number): Promise<Detail> {
+  const key = `${qid}|${year}`
+  let pending = details.get(key)
+  if (!pending) {
+    pending = Promise.all([
+      fetchRulers(qid).catch(() => []),
+      fetchEvents(qid, year).catch(() => []),
+    ]).then(([rulers, events]) => ({ rulers: rulersAt(rulers, year), events }))
+    details.set(key, pending)
+  }
+  return pending
+}

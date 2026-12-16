@@ -71,7 +71,7 @@ body {
   position: absolute;
   top: 0; right: 0; bottom: 0;
   width: min(26rem, 90vw);
-  padding: 1.4rem 1.5rem;
+  padding: 1.4rem 1.5rem 7rem;
   overflow-y: auto;
   background: var(--paper);
   border-left: 1px solid var(--rule);
@@ -87,10 +87,59 @@ body {
 .panel dt { margin-top: 0.9rem; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .panel dd { margin: 0.15rem 0 0; }
 .panel a { color: var(--gold); }
-.panel .todo {
-  margin-top: 1.6rem; padding-top: 1rem;
-  border-top: 1px solid var(--rule);
-  font-size: 0.8rem; color: var(--ink-soft);
+.panel h2 {
+  margin: 1.4rem 0 0.5rem;
+  font-size: 0.78rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft);
+}
+.panel .note { margin-top: 1rem; font-size: 0.85rem; color: var(--ink-soft); font-style: italic; }
+.panel .caveat { margin-top: 0.7rem; font-size: 0.72rem; color: var(--ink-soft); }
+
+.story p { line-height: 1.5; }
+.story .plate {
+  float: right;
+  width: 7.5rem; margin: 0.2rem 0 0.6rem 0.8rem;
+  border: 1px solid var(--rule);
+}
+
+.figures { list-style: none; display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0; padding: 0; clear: both; }
+.figures li { width: 5.2rem; font-size: 0.78rem; line-height: 1.25; }
+.figures img {
+  display: block; width: 5.2rem; height: 6.2rem; object-fit: cover;
+  margin-bottom: 0.25rem; border: 1px solid var(--rule); background: var(--paper-deep);
+}
+.figures .no-likeness {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  width: 5.2rem; height: 6.2rem; margin-bottom: 0.25rem;
+  border: 1px dashed var(--rule); color: var(--ink-soft); font-size: 0.68rem;
+}
+.figures strong { display: block; font-weight: 600; }
+.figures .reign { display: block; color: var(--ink-soft); }
+.figures .office { display: block; color: var(--ink-soft); font-size: 0.68rem; font-style: italic; }
+
+.events { list-style: none; margin: 0; padding: 0; clear: both; }
+.events li { display: flex; gap: 0.6rem; padding: 0.3rem 0; border-top: 1px solid var(--rule); font-size: 0.85rem; }
+.events li:first-child { border-top: 0; }
+.events .when { flex: 0 0 2.6rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+/* --- map labels ------------------------------------------------------ */
+
+.labels { pointer-events: none; }
+
+.realm-label {
+  text-anchor: middle;
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-opacity: 0.55;
+  paint-order: stroke fill;
+  font-variant: small-caps;
+}
+
+.sea-label {
+  text-anchor: middle;
+  fill: #4e6a66;
+  fill-opacity: 0.85;
+  font-style: italic;
 }
 
 /* --- year slider ----------------------------------------------------- */
