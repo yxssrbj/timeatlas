@@ -8,6 +8,7 @@ import type { Battle } from './conflicts'
 import { SEAS } from './seas'
 import Theatre from './Theatre.tsx'
 import { buildScene, type Point } from './theatre.ts'
+import { citiesNear, type City } from './cities.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
 
@@ -48,6 +49,9 @@ type Props = {
   year: number
   /** The lit war, so the map can show its own battles and the road between them. */
   warId: string | undefined
+  cities: City[]
+  /** Realms that were not on the map at the last survey, so their gain can be shown. */
+  grown: Set<string>
   onBattleHover: (battle: Battle | null, at: { x: number; y: number }) => void
   onBattlePick: (battle: Battle) => void
   onHover: (realm: RealmFeature | null, at: { x: number; y: number }) => void
@@ -62,6 +66,8 @@ export default function WorldMap({
   atWar,
   year,
   warId,
+  cities,
+  grown,
   onHover,
   onSelect,
   onBattleHover,
@@ -120,6 +126,12 @@ export default function WorldMap({
     const atSea = (p: Point) => !features.features.some((f) => geoContains(f, p))
     return buildScene(year, sides, battles, atSea, warId)
   }, [features, path, atWar, year, battles, warId])
+
+  /** The capitals the march passes, named as the campaign atlases name them. */
+  const towns = useMemo(
+    () => (scene ? citiesNear(cities, scene.routes.flatMap((r) => r.points), year) : []),
+    [scene, cities, year],
+  )
 
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>(null)
 
@@ -228,7 +240,7 @@ export default function WorldMap({
                 key={`${realm.properties.NAME}-${i}`}
                 className={`realm${realm === selected ? ' selected' : ''}${
                   atWar.has(realm.properties.NAME) ? ' at-war' : ''
-                }`}
+                }${grown.has(realm.properties.NAME) ? ' grown' : ''}`}
                 fill={landOf(realm.properties.NAME)}
                 d={path(realm) ?? undefined}
                 onMouseMove={(e) => onHover(realm, { x: e.clientX, y: e.clientY })}
@@ -260,7 +272,7 @@ export default function WorldMap({
             </g>
 
             {scene && projection && (
-              <Theatre scene={scene} projection={projection} size={type(20)} />
+              <Theatre scene={scene} towns={towns} projection={projection} size={type(20)} />
             )}
 
             <g className="labels">

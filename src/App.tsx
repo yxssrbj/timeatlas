@@ -22,6 +22,7 @@ import {
 } from './conflicts'
 import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
 import { CREDITS } from './figures.ts'
+import { loadCities, type City } from './cities.ts'
 import {
   loadEvents,
   loadPage,
@@ -58,12 +59,27 @@ export default function App() {
   const [chosenWar, setChosenWar] = useState<War | null>(null)
   const [story, setStory] = useState<string | null | undefined>(undefined)
   const [warHover, setWarHover] = useState<War | null>(null)
+  const [cities, setCities] = useState<City[]>([])
 
   useEffect(() => {
     snapshotYears().then(setSnapshots)
     realmNames().then(setNames).catch(() => {})
     loadConflicts().then(setConflicts).catch(() => {})
+    loadCities().then(setCities).catch(() => {})
   }, [])
+
+  /** What is new on the map since the survey before this one. The names file already says
+   *  which years hold each realm, so this costs no extra request. */
+  const grown = useMemo(() => {
+    if (!loaded || !names.length) return new Set<string>()
+    const before = [...snapshots].filter((y) => y < loaded.year).pop()
+    if (!before) return new Set<string>()
+    return new Set(
+      names
+        .filter((n) => n.years.includes(loaded.year) && !n.years.includes(before))
+        .map((n) => n.name),
+    )
+  }, [loaded, names, snapshots])
 
   const fought = useMemo(() => battlesIn(conflicts.battles, year), [conflicts, year])
   const warring = useMemo(() => warsIn(conflicts.wars, year), [conflicts, year])
@@ -227,6 +243,8 @@ export default function App() {
         atWar={atWar}
         year={year}
         warId={litWar?.id}
+        cities={cities}
+        grown={grown}
         onHover={(realm, at) =>
           setHover(
             realm
@@ -255,6 +273,11 @@ export default function App() {
           setBattle(hit)
         }}
       />
+
+      {/* The year, big and faint in the corner, as the documentary maps carry it. */}
+      <p className="stamp" aria-hidden="true">
+        {year}
+      </p>
 
       {hover && (
         <div className="peek" style={{ left: hover.x + 14, top: hover.y + 14 }}>

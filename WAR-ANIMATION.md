@@ -140,3 +140,18 @@ doesn't link.
 5. Motion: marching, the smoke puff, the arcs.
 6. Wire it to hover and click, and to the slider; tune the speeds until it reads as calm
    rather than busy.
+
+## Added after the first pass
+
+- **Cities.** `public/cities.json` holds the 1,226 places Wikidata records as the capital of
+  a state, with where they are and, for 564 of them, when they were founded. The map names
+  the six nearest the march, and leaves out any founded after the year on the slider.
+- **Territory growth.** A realm that was not on the map at the previous survey rises into
+  its colour over 1.6 seconds. It is survey to survey, not a continuous spread: the basemaps
+  give a snapshot every few years, so there is nothing in between to animate. Ground gained
+  by a realm that already existed is not shown, because that needs the two outlines compared,
+  not the two name lists.
+- **Dates.** Wikidata writes a year-only date as 1 January. The build now reads the date's
+  precision and keeps the day only when the source really gives one: 4,436 of 5,174 battles.
+  The rest keep their year and are walked last, so the Battle of Smolensk no longer opens
+  the 1812 campaign five months before Vilnius.

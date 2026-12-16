@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildScene } from './theatre.ts'
+import { buildScene, walk } from './theatre.ts'
 import type { Battle } from './conflicts.ts'
 
 const onLand = () => false
@@ -17,6 +17,31 @@ const battle = (id: string, lon: number, lat: number, day = '1700-06-01'): Battl
   lat,
 })
 
+test('a column walks the road from end to end', () => {
+  const road: [number, number][] = [
+    [0, 0],
+    [100, 0],
+    [100, 100],
+  ]
+  assert.deepEqual(walk(road, 0, 0), { x: 0, y: 0, turn: 0 })
+  // Halfway is the corner: standing on it, already turned into the next leg.
+  assert.deepEqual(walk(road, 0.5, 0), { x: 100, y: 0, turn: 90 })
+  assert.deepEqual(walk(road, 0.25, 0), { x: 50, y: 0, turn: 0 })
+  // Right at the end it must stay on the last leg rather than read past it.
+  const end = walk(road, 0.999, 0)
+  assert.ok(Math.abs(end.x - 100) < 0.1 && Math.abs(end.y - 100) < 0.5)
+  assert.equal(end.turn, 90)
+})
+
+test('a column keeps abreast of the road, not on it', () => {
+  const road: [number, number][] = [
+    [0, 0],
+    [100, 0],
+  ]
+  // Walking east, a step to the side moves it south on screen.
+  assert.deepEqual(walk(road, 0.5, 10), { x: 50, y: 10, turn: 0 })
+})
+
 test('each side marches toward the other', () => {
   const { routes, columns } = buildScene(1700, [france, spain], [], onLand)
   assert.equal(columns.length, 6)
@@ -26,6 +51,13 @@ test('each side marches toward the other', () => {
 
 test('one side alone has nobody to march at', () => {
   assert.deepEqual(buildScene(1700, [france], [], onLand).columns, [])
+})
+
+test('the two sides keep to their own side of the road', () => {
+  const { columns } = buildScene(1700, [france, spain], [], onLand)
+  const ours = columns.filter((c) => c.side === 0).map((c) => c.lane)
+  const theirs = columns.filter((c) => c.side === 1).map((c) => c.lane)
+  assert.ok(Math.max(...ours) < Math.min(...theirs), 'the lanes must not overlap')
 })
 
 test('the roads head for the fighting, not for the other capital', () => {

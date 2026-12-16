@@ -31,7 +31,10 @@ const sparql = async (query, tries = 4) => {
       if (!res.ok) throw new Error(`wikidata ${res.status}`)
       const body = await res.text()
       if (!body.trim()) throw new Error('empty response')
-      return JSON.parse(body).results.bindings
+      // Some labels come back with a raw newline or tab inside the string, which is not
+      // legal JSON. Outside a string these characters are only whitespace, so turning
+      // them all into spaces fixes the response without touching any value.
+      return JSON.parse(body.replace(/[\u0000-\u001f]/g, ' ')).results.bindings
     } catch (why) {
       if (attempt >= tries) throw why
       console.log(`    retrying (${why.message})`)
@@ -52,8 +55,9 @@ async function battles() {
   const found = new Map()
   for (const [a, b] of slice(25)) {
     const rows = await sparql(`
-      SELECT ?b ?bLabel ?date ?coord ?men ?dead ?of WHERE {
+      SELECT ?b ?bLabel ?date ?prec ?coord ?men ?dead ?of WHERE {
         ?b wdt:P31/wdt:P279* wd:Q178561 ; wdt:P585 ?date ; wdt:P625 ?coord .
+        ?b p:P585/psv:P585 [ wikibase:timePrecision ?prec ] .
         OPTIONAL { ?b wdt:P1132 ?men }
         OPTIONAL { ?b wdt:P1120 ?dead }
         OPTIONAL { ?b wdt:P361 ?of }
@@ -83,7 +87,9 @@ async function battles() {
         id: qid,
         name,
         year: yearOf(r.date.value),
-        day: r.date.value.slice(0, 10),
+        // Wikidata writes a year-only date as 1 January. Keeping that would put the
+        // Battle of Smolensk, fought in August, at the head of the 1812 campaign.
+        day: Number(r.prec?.value) >= 11 ? r.date.value.slice(0, 10) : '',
         of: of ? [of] : [],
         lon: Math.round(Number(point[1]) * 1000) / 1000,
         lat: Math.round(Number(point[2]) * 1000) / 1000,
@@ -93,7 +99,10 @@ async function battles() {
     }
     console.log(`  battles ${a}–${b}: ${rows.length} rows, ${found.size} kept so far`)
   }
-  return [...found.values()].sort((x, y) => x.day.localeCompare(y.day))
+  // Battles whose day nobody recorded sort after those that have one.
+  return [...found.values()].sort(
+    (x, y) => (x.day || '9').localeCompare(y.day || '9') || x.year - y.year,
+  )
 }
 
 async function wikidataWars() {

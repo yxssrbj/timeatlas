@@ -314,6 +314,39 @@ body {
   letter-spacing: 0.04em;
 }
 
+/* The year, set large and faint in the top corner of the map. */
+.stamp {
+  position: absolute;
+  top: 0.4rem;
+  right: 1.4rem;
+  margin: 0;
+  pointer-events: none;
+  font-size: 4.2rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #4a352433;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A realm that was not there at the last survey rises into its colour, so you can see
+   where the map grew when the slider crosses a survey year. */
+@keyframes rising {
+  from { fill-opacity: 0.08; stroke-opacity: 0; }
+  60% { fill-opacity: 0.95; }
+  to { fill-opacity: 1; stroke-opacity: 0.45; }
+}
+.realm.grown { animation: rising 1.6s ease-out; }
+
+/* A city the march passes: a temple glyph and its name, as the campaign atlases do it. */
+.theatre .town path { fill: #7a6327; stroke: #efe4c8; stroke-width: 20; paint-order: stroke; }
+.theatre .town text {
+  fill: #4a3524;
+  stroke: #efe4c8;
+  stroke-width: 2.5;
+  paint-order: stroke;
+  letter-spacing: 0.02em;
+}
+
 /* Belligerents in the war panel; the ones the map can draw are marked. */
 .sides { list-style: none; margin: 0 0 0.9rem; padding: 0; }
 .sides li {

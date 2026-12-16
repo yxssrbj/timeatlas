@@ -22,7 +22,7 @@ export type Column = {
   kind: Kind
   /** Which figure of that kind, so neighbouring lanes aren't the same shape. */
   variant: number
-  /** Across the line of march, in degrees, so columns don't walk on each other. */
+  /** Across the line of march, in figure widths, so columns don't walk on each other. */
   lane: number
   /** Where this figure starts in the loop, 0 to 1. */
   delay: number
@@ -46,7 +46,7 @@ const everyNth = <T,>(all: T[], n: number): T[] =>
   all.filter((_, i) => i % n === 0 || i === all.length - 1)
 
 /** How many columns a side sends. Wikidata gives the size of some battles and the dead of
- *  others; four dead stand for a man present, which is the usual order of things. Without
+ *  others; where only the dead are known we count four present for every death. Without
  *  a number we show three and say so, rather than implying a count we don't have. */
 export function lanesFor(might: number): number {
   if (!might) return 3
@@ -54,6 +54,22 @@ export function lanesFor(might: number): number {
   if (might >= 50_000) return 4
   if (might >= 10_000) return 3
   return 2
+}
+
+/** Where along a road, as a line of screen points, a column has got to at `t` (0 to 1),
+ *  and which way it is facing. `off` holds it abreast of the road rather than on it. */
+export function walk(road: [number, number][], t: number, off: number) {
+  const last = road.length - 1
+  const i = Math.min(last - 1, Math.max(0, Math.floor(t * last)))
+  const into = t * last - i
+  const [ax, ay] = road[i]
+  const [bx, by] = road[i + 1]
+  const len = Math.hypot(bx - ax, by - ay) || 1
+  return {
+    x: ax + (bx - ax) * into + (-(by - ay) / len) * off,
+    y: ay + (by - ay) * into + ((bx - ax) / len) * off,
+    turn: (Math.atan2(by - ay, bx - ax) * 180) / Math.PI,
+  }
 }
 
 export function buildScene(
@@ -74,7 +90,7 @@ export function buildScene(
     : battles.filter((b) => sides.some((s) => apart(s.at, [b.lon, b.lat]) < REACH))
 
   const blasts = [...mine]
-    .sort((a, b) => (a.day ?? '').localeCompare(b.day ?? ''))
+    .sort((a, b) => (a.day || '9').localeCompare(b.day || '9'))
     .map((b) => ({
       id: b.id,
       name: b.name,
@@ -106,8 +122,11 @@ export function buildScene(
       routes.push(route)
 
       const spread = (lanes - 1) / 2
+      // Each side keeps to its own side of the road: after the first leg the two roads
+      // share every point, so without this the armies march inside each other.
+      const theirs = (i - (sides.length - 1) / 2) * (lanes + 1)
       for (let n = 0; n < lanes; n++) {
-        const lane = n - spread
+        const lane = n - spread + theirs
         columns.push({
           id: `${side.name}|${n}`,
           side: i,
