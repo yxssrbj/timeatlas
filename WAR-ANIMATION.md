@@ -113,6 +113,23 @@ army took, how many there were, or which direction they came from. The figures a
 stylised reading, not a reconstruction: the layer says so in the panel, in the same voice as
 the event sources, and the number of figures never implies a number of troops.
 
+## What was built, and what the sources turned out to allow
+
+Built in full, with two findings that changed the shape of it.
+
+**Army sizes are not there.** Wikidata records the number of combatants for 4 battles out
+of 5,174, and a death toll for 65. Borodino, one of the most written-about battles in
+Europe, carries neither. So the number of columns can only be a rough reading: where a
+figure exists it sets the width of the march, and where it doesn't the map shows three
+columns and says in the panel that nobody counted.
+
+**But the campaigns are there.** 4,477 of those battles say which war they belonged to, and
+every one carries its exact date. That is better than numbers for this purpose: the road a
+side walks is now the war's own battles in the order they were fought — Vilnius, Saltanovka,
+Valutino, Borodino, Tarutino, Maloyaroslavets — rather than a straight line at an enemy
+capital. The straight line survives only as the fallback for a war whose battles Wikidata
+doesn't link.
+
 ## Build order
 
 1. Pick the ten silhouettes from `game-icons/icons` and write the credit line.

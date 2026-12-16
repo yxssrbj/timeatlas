@@ -1,7 +1,20 @@
 /** Battles and wars, built at release time by scripts/build-conflicts.mjs. */
 import { namesMatch } from './text.ts'
 
-export type Battle = { id: string; name: string; year: number; lon: number; lat: number }
+export type Battle = {
+  id: string
+  name: string
+  year: number
+  lon: number
+  lat: number
+  /** The day it was fought, so a campaign can be walked in order. */
+  day: string
+  /** The wars and campaigns it was part of, by Wikidata id. */
+  of: string[]
+  /** How many were there, and how many died, where Wikidata records it. */
+  men?: number
+  dead?: number
+}
 
 export type War = {
   id: string

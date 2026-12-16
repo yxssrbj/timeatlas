@@ -46,6 +46,8 @@ type Props = {
   /** Realms fighting the war under the pointer, and the year they're fighting in. */
   atWar: Set<string>
   year: number
+  /** The lit war, so the map can show its own battles and the road between them. */
+  warId: string | undefined
   onBattleHover: (battle: Battle | null, at: { x: number; y: number }) => void
   onBattlePick: (battle: Battle) => void
   onHover: (realm: RealmFeature | null, at: { x: number; y: number }) => void
@@ -59,6 +61,7 @@ export default function WorldMap({
   battles,
   atWar,
   year,
+  warId,
   onHover,
   onSelect,
   onBattleHover,
@@ -115,8 +118,8 @@ export default function WorldMap({
       return Number.isNaN(at[0]) ? [] : [{ name, at }]
     })
     const atSea = (p: Point) => !features.features.some((f) => geoContains(f, p))
-    return buildScene(year, sides, battles, atSea)
-  }, [features, path, atWar, year, battles])
+    return buildScene(year, sides, battles, atSea, warId)
+  }, [features, path, atWar, year, battles, warId])
 
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>(null)
 

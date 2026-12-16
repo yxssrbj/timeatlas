@@ -226,6 +226,7 @@ export default function App() {
         battles={fought}
         atWar={atWar}
         year={year}
+        warId={litWar?.id}
         onHover={(realm, at) =>
           setHover(
             realm

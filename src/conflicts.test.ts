@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { battlesIn, realmsAtWar, warsIn, type War } from './conflicts.ts'
+import { battlesIn, realmsAtWar, warsIn, type Battle, type War } from './conflicts.ts'
 
-const battles = [
-  { id: 'Q1', name: 'Vienna', year: 1683, lon: 16, lat: 48 },
-  { id: 'Q2', name: 'Elsewhere', year: 1684, lon: 0, lat: 0 },
+const battles: Battle[] = [
+  { id: 'Q1', name: 'Vienna', year: 1683, day: '1683-09-12', of: ['Q10'], lon: 16, lat: 48 },
+  { id: 'Q2', name: 'Elsewhere', year: 1684, day: '1684-01-01', of: [], lon: 0, lat: 0 },
 ]
 
 const wars: War[] = [

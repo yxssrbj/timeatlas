@@ -52,8 +52,11 @@ async function battles() {
   const found = new Map()
   for (const [a, b] of slice(25)) {
     const rows = await sparql(`
-      SELECT ?b ?bLabel ?date ?coord WHERE {
+      SELECT ?b ?bLabel ?date ?coord ?men ?dead ?of WHERE {
         ?b wdt:P31/wdt:P279* wd:Q178561 ; wdt:P585 ?date ; wdt:P625 ?coord .
+        OPTIONAL { ?b wdt:P1132 ?men }
+        OPTIONAL { ?b wdt:P1120 ?dead }
+        OPTIONAL { ?b wdt:P361 ?of }
         FILTER(YEAR(?date) >= ${a} && YEAR(?date) <= ${b})
         SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
       }`)
@@ -62,18 +65,35 @@ async function battles() {
       const point = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(r.coord.value)
       if (!name || /^Q\d+$/.test(name) || !point) continue
       const qid = qidOf(r.b.value)
-      if (found.has(qid)) continue
+      // How many were there, and how many died: Wikidata gives these for some battles,
+      // sometimes several times over, so the largest figure stands.
+      const men = Number(r.men?.value) || undefined
+      const dead = Number(r.dead?.value) || undefined
+      // Which war it belonged to, and when in the year: together these let the map walk a
+      // campaign in the order it was actually fought.
+      const of = r.of ? qidOf(r.of.value) : undefined
+      const already = found.get(qid)
+      if (already) {
+        if (men) already.men = Math.max(already.men ?? 0, men)
+        if (dead) already.dead = Math.max(already.dead ?? 0, dead)
+        if (of && !already.of.includes(of)) already.of.push(of)
+        continue
+      }
       found.set(qid, {
         id: qid,
         name,
         year: yearOf(r.date.value),
+        day: r.date.value.slice(0, 10),
+        of: of ? [of] : [],
         lon: Math.round(Number(point[1]) * 1000) / 1000,
         lat: Math.round(Number(point[2]) * 1000) / 1000,
+        ...(men ? { men } : {}),
+        ...(dead ? { dead } : {}),
       })
     }
     console.log(`  battles ${a}–${b}: ${rows.length} rows, ${found.size} kept so far`)
   }
-  return [...found.values()].sort((x, y) => x.year - y.year)
+  return [...found.values()].sort((x, y) => x.day.localeCompare(y.day))
 }
 
 async function wikidataWars() {
