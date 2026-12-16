@@ -47,7 +47,13 @@ body {
   transition: fill-opacity 120ms ease;
 }
 .realm:hover { fill-opacity: 0.65; }
-.realm.selected { stroke-width: 1.6; stroke-opacity: 0.9; }
+/* The chosen realm has to be obvious at a glance, not a slightly thicker line. */
+.realm.selected {
+  stroke-width: 2.2;
+  stroke-opacity: 1;
+  fill-opacity: 0.95;
+  filter: drop-shadow(0 0 6px #3a2d1d55);
+}
 
 /* --- hover card ------------------------------------------------------ */
 

@@ -56,3 +56,22 @@ The battle-and-war layer is in, but it could go further:
   the obvious next source, if a usable copy can be found.
 - **Scale.** Nothing on the map shows how big a battle was. Wikidata has casualty figures
   for some; pin size could carry it, honestly marked where the number is missing.
+
+## How strong was it, in that year
+
+Right now a country's panel says who ruled and what happened. It doesn't say how the place
+was actually doing — whether this was its height or its decline. The idea is a few measures
+of strength in the panel, for the year on the slider:
+
+- **Army and navy.** Troop numbers, ships, what it could put in the field.
+- **Economy.** Population, revenue or treasury, trade — whatever can be sourced for the era.
+- **Reach.** Territory held, and how that compares with the same country a century earlier.
+
+The point is that clicking a country tells you at a glance whether it was rising or fading,
+not just who sat on the throne.
+
+Hard part: sourcing. Wikidata has population for some state-years and little else; the
+economic history series (Maddison for GDP and population, the national-accounts datasets)
+cover the modern centuries well and thin out fast before 1800. Numbers for earlier eras are
+estimates and disagree between historians, so anything shown has to name its source and the
+year it refers to, and say plainly where it's an estimate — the same rule the events follow.
