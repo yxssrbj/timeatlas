@@ -63,8 +63,9 @@ async function wikipediaExtracts(titles: string[]): Promise<Map<string, string>>
 export function rulersAt(all: Ruler[], year: number): Ruler[] {
   const dated = all.filter((r) => r.from !== undefined || r.to !== undefined)
   const covering = dated.filter((r) => (r.from ?? -Infinity) <= year && year <= (r.to ?? Infinity))
-  // Many entries carry no dates at all; rather than show nothing, fall back to those.
-  const picked = covering.length ? covering : all.filter((r) => !dated.includes(r))
+  // Undated entries are a last resort: once any dates are on record, trust them and show
+  // nobody rather than offering, say, Libya's 1970s prime ministers as the rulers of 1914.
+  const picked = covering.length ? covering : dated.length ? [] : all
   const seen = new Set<string>()
   return [...picked]
     // Sovereigns before ministers, so the person who actually reigned comes first.

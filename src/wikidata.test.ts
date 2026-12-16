@@ -21,13 +21,17 @@ test('open-ended reigns still match', () => {
   )
 })
 
-test('falls back to undated entries when nothing covers the year', () => {
+test('shows nobody when dates are on record but none cover the year', () => {
   const all = [
     { name: 'Dated', from: 1600, to: 1650, rank: 1 },
     { name: 'Undated', rank: 1 },
   ]
+  assert.deepEqual(rulersAt(all, 1900), [])
+})
+
+test('falls back to undated entries only when no dates exist at all', () => {
   assert.deepEqual(
-    rulersAt(all, 1900).map((r) => r.name),
+    rulersAt([{ name: 'Undated', rank: 1 }], 1900).map((r) => r.name),
     ['Undated'],
   )
 })
