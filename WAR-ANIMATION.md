@@ -167,12 +167,3 @@ doesn't link.
 - **Only the four sides nearest the fighting march**, and a side whose homeland is more
   than 25° away comes onto the map on its way in. Clicking an Afghan war used to send
   columns from Canada, Norway and Australia across the world.
-
-## The look, third pass: a photograph under the borders
-
-The reference maps are satellite imagery, not a flat palette. So the map now draws
-Natural Earth II (shaded relief and water, public domain) under the borders, and the
-projection changed from Natural Earth to equirectangular, where that image is simply a
-rectangle and needs no reprojection. A realm is a thin wash of colour over the terrain, a
-country at war a strong one with a glow around it, and the lettering is white with its own
-shadow, the way those maps letter theirs.
