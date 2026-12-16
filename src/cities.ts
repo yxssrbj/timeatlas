@@ -2,7 +2,17 @@
 
 import type { Point } from './theatre.ts'
 
-export type City = { id: string; name: string; lon: number; lat: number; from?: number; pop?: number }
+export type City = {
+  id: string
+  name: string
+  lon: number
+  lat: number
+  /** Founded, and ceased to exist, where Wikidata says so. */
+  from?: number
+  to?: number
+  /** People today, which is also our evidence the place is still there. */
+  pop?: number
+}
 
 export async function loadCities(): Promise<City[]> {
   const res = await fetch('cities.json')
@@ -18,7 +28,10 @@ export function citiesNear(cities: City[], road: Point[], year: number, most = 6
     Math.min(...road.map(([lon, lat]) => Math.hypot(lon - c.lon, lat - c.lat)))
 
   return cities
-    .filter((c) => (c.from ?? -4000) <= year)
+    // Standing in that year: founded by then, not yet ended, and either inhabited today
+    // or dated to its end. Without the last rule the 1944 map named Seuthopolis, a town
+    // abandoned around 300 BC and now under a reservoir.
+    .filter((c) => (c.from ?? -4000) <= year && (c.to ?? 9999) >= year && (c.pop || c.to))
     .map((c) => ({ city: c, away: near(c) }))
     .filter(({ away }) => away < 6)
     .sort((a, b) => a.away - b.away)

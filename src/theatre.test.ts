@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildScene, walk } from './theatre.ts'
+import { buildScene, enterNear, walk } from './theatre.ts'
 import type { Battle } from './conflicts.ts'
 
 const onLand = () => false
@@ -123,4 +123,22 @@ test('the year decides the era, and only modern wars shoot', () => {
   assert.equal(buildScene(1600, [france, spain], [], onLand).era, 'early')
   assert.ok(!buildScene(1600, [france, spain], [], onLand).columns.some((c) => c.kind === 'shot'))
   assert.ok(buildScene(1944, [france, spain], [], onLand).columns.some((c) => c.kind === 'shot'))
+})
+
+test('an army from half a world away comes onto the map near the fighting', () => {
+  const start = enterNear([0, 51], [69, 34])
+  assert.ok(start[0] > 30, 'Britain\'s column should enter from the east, not from London')
+  assert.deepEqual(enterNear([2, 48], [4, 49]), [2, 48], 'a neighbour marches from home')
+})
+
+test('only the sides nearest the fighting march', () => {
+  const far = { name: 'Australia', at: [134, -25] as [number, number] }
+  const { routes } = buildScene(
+    1812,
+    [france, spain, far, { name: 'A', at: [8, 46] as [number, number] }, { name: 'B', at: [12, 44] as [number, number] }],
+    [battle('near', 0, 44)],
+    onLand,
+  )
+  assert.equal(routes.length, 4)
+  assert.ok(!routes.some((r) => r.id === 'Australia'))
 })

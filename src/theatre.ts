@@ -7,6 +7,7 @@
  *  reading of the war, never a count of troops. */
 
 import { eraOf, type Era, type Kind } from './figures.ts'
+import { geoInterpolate } from 'd3-geo'
 import type { Battle } from './conflicts.ts'
 
 export type Point = [number, number]
@@ -42,9 +43,6 @@ const mean = (points: Point[]): Point => [
 const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 /** Thin a long campaign down to a road the eye can follow, keeping the last stop. */
-const everyNth = <T,>(all: T[], n: number): T[] =>
-  all.filter((_, i) => i % n === 0 || i === all.length - 1)
-
 /** How many columns a side sends. Wikidata gives the size of some battles and the dead of
  *  others; where only the dead are known we count four present for every death. Without
  *  a number we show three and say so, rather than implying a count we don't have. */
@@ -72,6 +70,15 @@ export function walk(road: [number, number][], t: number, off: number) {
   }
 }
 
+/** Where a side's column comes onto the map: its homeland, or, when that is half a world
+ *  from the fighting, a point on the way in. Britain's army marched to Kabul, but drawing
+ *  the road from London scattered figures across Eurasia. */
+export function enterNear(home: Point, field: Point, reach = REACH): Point {
+  const away = apart(home, field)
+  if (away <= reach) return home
+  return geoInterpolate(home, field)(1 - reach / away) as Point
+}
+
 export function buildScene(
   year: number,
   sides: { name: string; at: Point }[],
@@ -81,12 +88,11 @@ export function buildScene(
 ): Scene {
   const era = eraOf(year)
 
-  // Wikidata names the war most battles belonged to. Where it does, those are the war's
-  // battles and no others; where it doesn't, fall back to what was fought within reach of
-  // the people fighting.
-  const own = war ? battles.filter((b) => b.of?.includes(war)) : []
-  const mine = own.length
-    ? own
+  // A named war shows its own battles and no others. Guessing by distance put the Battle
+  // of Mont Mouchet, in central France, into a war fought in Macedonia: 1,034 of the 1,446
+  // wars have no battle naming them, so the guess was the usual case, not the rare one.
+  const mine = war
+    ? battles.filter((b) => b.of?.includes(war))
     : battles.filter((b) => sides.some((s) => apart(s.at, [b.lon, b.lat]) < REACH))
 
   const blasts = [...mine]
@@ -101,18 +107,31 @@ export function buildScene(
   const might = blasts.reduce((most, b) => Math.max(most, b.men ?? 0), 0)
   const lanes = lanesFor(might)
 
-  // Too many stops and the road is a scribble; these are the battles it calls at.
-  const stops = blasts.length > 8 ? everyNth(blasts, Math.ceil(blasts.length / 8)) : blasts
+  // Too many stops and the road is a scribble, so it calls at the eight biggest. Keeping
+  // every nth instead dropped Borodino, which is the one stop nobody would leave out.
+  const stops =
+    blasts.length > 8
+      ? [...blasts]
+          .sort((a, b) => (b.men ?? 0) - (a.men ?? 0))
+          .slice(0, 8)
+          .sort((a, b) => blasts.indexOf(a) - blasts.indexOf(b))
+      : blasts
 
   const routes: Route[] = []
   const columns: Column[] = []
 
-  if (sides.length > 1 || (stops.length && sides.length)) {
-    sides.forEach((side, i) => {
+  // A coalition can run to a dozen members. Drawing them all sent columns marching from
+  // Canada, Norway and Australia across the world: the four nearest tell the same story.
+  const near = stops.length
+    ? [...sides].sort((a, b) => apart(a.at, stops[0].at) - apart(b.at, stops[0].at)).slice(0, 4)
+    : sides.slice(0, 4)
+
+  if (near.length > 1 || (stops.length && near.length)) {
+    near.forEach((side, i) => {
       const ahead: Point[] = stops.length
         ? stops.map((b) => b.at)
-        : [mean(sides.filter((_, j) => j !== i).map((s) => s.at))]
-      const points = [side.at, ...ahead]
+        : [mean(near.filter((_, j) => j !== i).map((s) => s.at))]
+      const points = [enterNear(side.at, ahead[0]), ...ahead]
       const half: Point = [
         (points[0][0] + points[1][0]) / 2,
         (points[0][1] + points[1][1]) / 2,
@@ -124,7 +143,7 @@ export function buildScene(
       const spread = (lanes - 1) / 2
       // Each side keeps to its own side of the road: after the first leg the two roads
       // share every point, so without this the armies march inside each other.
-      const theirs = (i - (sides.length - 1) / 2) * (lanes + 1)
+      const theirs = (i - (near.length - 1) / 2) * (lanes + 1)
       for (let n = 0; n < lanes; n++) {
         const lane = n - spread + theirs
         columns.push({

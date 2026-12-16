@@ -48,10 +48,11 @@ const found = new Map()
 // Capitals of states, which is about 1,200 places — every capital of anything, parish
 // councils included, is tens of thousands and would bury the map.
 const rows = await sparql(`
-  SELECT ?c ?cLabel ?coord ?start ?pop WHERE {
+  SELECT ?c ?cLabel ?coord ?start ?end ?pop WHERE {
     ?c wdt:P1376 ?of ; wdt:P625 ?coord .
     ?of wdt:P31/wdt:P279* wd:Q7275 .
     OPTIONAL { ?c wdt:P571 ?start }
+    OPTIONAL { ?c wdt:P576 ?end }
     OPTIONAL { ?c wdt:P1082 ?pop }
     SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
   }`)
@@ -62,6 +63,8 @@ for (const r of rows) {
   if (!name || /^Q\d+$/.test(name) || !point) continue
   const id = qidOf(r.c.value)
   const from = r.start ? yearOf(r.start.value) : undefined
+  // When a place ceased to exist, so Babylon is not standing on an 1812 map.
+  const to = r.end ? yearOf(r.end.value) : undefined
   const pop = Number(r.pop?.value) || undefined
   const already = found.get(id)
   if (already) {
@@ -74,6 +77,7 @@ for (const r of rows) {
     lon: Math.round(Number(point[1]) * 1000) / 1000,
     lat: Math.round(Number(point[2]) * 1000) / 1000,
     ...(Number.isFinite(from) ? { from } : {}),
+    ...(Number.isFinite(to) ? { to } : {}),
     ...(pop ? { pop } : {}),
   })
 }
@@ -81,5 +85,6 @@ for (const r of rows) {
 const cities = [...found.values()].sort((a, b) => (b.pop ?? 0) - (a.pop ?? 0))
 writeFileSync(OUT, JSON.stringify(cities))
 console.log(
-  `cities.json: ${cities.length} capitals, ${cities.filter((c) => c.from).length} with a founding date`,
+  `cities.json: ${cities.length} capitals, ${cities.filter((c) => c.from).length} founded,` +
+    ` ${cities.filter((c) => c.to).length} ended, ${cities.filter((c) => c.pop).length} with people`,
 )

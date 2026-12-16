@@ -155,3 +155,15 @@ doesn't link.
   precision and keeps the day only when the source really gives one: 4,436 of 5,174 battles.
   The rest keep their year and are walked last, so the Battle of Smolensk no longer opens
   the 1812 campaign five months before Vilnius.
+
+## The look, second pass
+
+- **A march is an arrow, not a line.** A soft blurred haze under a solid stroke, light
+  running along it in dashes, and a head turned into the last leg, in that side's colour.
+- **A plume rises only over the battles the map names.** Six wisps, dark, drifting as they
+  climb. Every field smoking at once was a grey mass across half of Russia.
+- **Nothing is labelled twice over.** Town names and battle names go through one pass that
+  measures each label as a box, so a long name no longer sits on top of another.
+- **Only the four sides nearest the fighting march**, and a side whose homeland is more
+  than 25° away comes onto the map on its way in. Clicking an Afghan war used to send
+  columns from Canada, Norway and Australia across the world.
