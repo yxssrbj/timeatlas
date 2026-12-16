@@ -118,9 +118,11 @@ body {
 .figures .office { display: block; color: var(--ink-soft); font-size: 0.68rem; font-style: italic; }
 
 .events { list-style: none; margin: 0; padding: 0; clear: both; }
-.events li { display: flex; gap: 0.6rem; padding: 0.3rem 0; border-top: 1px solid var(--rule); font-size: 0.85rem; }
+.events li { padding: 0.55rem 0; border-top: 1px solid var(--rule); font-size: 0.85rem; }
 .events li:first-child { border-top: 0; }
+.events .headline { display: flex; gap: 0.6rem; margin: 0; }
 .events .when { flex: 0 0 2.6rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.events .gist { margin: 0.2rem 0 0 3.2rem; font-size: 0.8rem; line-height: 1.45; color: var(--ink-soft); }
 
 /* --- map labels ------------------------------------------------------ */
 

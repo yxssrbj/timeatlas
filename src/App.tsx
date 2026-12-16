@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import WorldMap, { type RealmFeature } from './WorldMap'
 import { loadSnapshot, nearestSnapshot, snapshotYears, type RealmFeatures } from './borders'
-import { loadDetail, loadPage, type Detail, type Page } from './wikidata'
+import { loadEvents, loadPage, loadRulers, type HistEvent, type Page, type Ruler } from './wikidata'
 
 const FIRST = 1500
 const LAST = new Date().getFullYear()
@@ -13,7 +13,8 @@ export default function App() {
   const [hover, setHover] = useState<{ realm: RealmFeature; x: number; y: number } | null>(null)
   const [selected, setSelected] = useState<RealmFeature | null>(null)
   const [page, setPage] = useState<Page | null>(null)
-  const [detail, setDetail] = useState<Detail | null>(null)
+  const [rulers, setRulers] = useState<Ruler[] | null>(null)
+  const [events, setEvents] = useState<HistEvent[] | null>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -37,7 +38,8 @@ export default function App() {
 
   useEffect(() => {
     setPage(null)
-    setDetail(null)
+    setRulers(null)
+    setEvents(null)
     setFailed(false)
     if (!selected) return
     let current = true
@@ -52,12 +54,22 @@ export default function App() {
   // Rulers and events are keyed on the snapshot year, not the slider, so dragging
   // doesn't fire a query a tick. These queries are slow, so they fill in behind the page.
   useEffect(() => {
-    setDetail(null)
+    setRulers(null)
+    setEvents(null)
     if (!page?.qid || shown === null) return
     let current = true
-    loadDetail(page.qid, shown)
-      .then((d) => current && setDetail(d))
-      .catch(() => current && setDetail({ rulers: [], events: [] }))
+    const qid = page.qid
+    // Wikidata queues queries from one client, so asking for everything at once makes
+    // the reader wait for the slowest. Events are the point of the panel, so they go first.
+    loadEvents(qid, shown)
+      .then((e) => current && setEvents(e))
+      .catch(() => current && setEvents([]))
+      .finally(() => {
+        if (!current) return
+        loadRulers(qid, shown)
+          .then((r) => current && setRulers(r))
+          .catch(() => current && setRulers([]))
+      })
     return () => {
       current = false
     }
@@ -105,13 +117,13 @@ export default function App() {
               {page.extract && <p>{page.extract}</p>}
               {!page.qid && <p className="note">No Wikipedia match for this name.</p>}
 
-              {page.qid && !detail && <p className="note">Reading Wikidata…</p>}
+              {page.qid && !events && <p className="note">Reading Wikidata…</p>}
 
-              {detail && detail.rulers.length > 0 && (
+              {rulers && rulers.length > 0 && (
                 <>
                   <h2>Who ruled</h2>
                   <ul className="figures">
-                    {detail.rulers.map((ruler) => (
+                    {rulers.map((ruler) => (
                       <li key={ruler.name}>
                         {ruler.image ? (
                           <img src={`${ruler.image}?width=140`} alt="" />
@@ -134,23 +146,26 @@ export default function App() {
                 </>
               )}
 
-              {detail && detail.events.length > 0 && (
+              {events && events.length > 0 && (
                 <>
                   <h2>Around then</h2>
                   <ul className="events">
-                    {detail.events.map((event) => (
+                    {events.map((event) => (
                       <li key={event.source}>
-                        <span className="when">{event.year}</span>
-                        <a href={event.source} target="_blank" rel="noreferrer">
-                          {event.label}
-                        </a>
+                        <p className="headline">
+                          <span className="when">{event.year}</span>
+                          <a href={event.source} target="_blank" rel="noreferrer">
+                            {event.label}
+                          </a>
+                        </p>
+                        {event.summary && <p className="gist">{event.summary}</p>}
                       </li>
                     ))}
                   </ul>
                 </>
               )}
 
-              {detail && !detail.rulers.length && !detail.events.length && (
+              {rulers && events && !rulers.length && !events.length && (
                 <p className="note">Wikidata has no rulers or events recorded for this year.</p>
               )}
 

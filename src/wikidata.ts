@@ -14,6 +14,8 @@ export type Ruler = {
 export type HistEvent = {
   label: string
   year: number
+  /** A couple of sentences, so the panel is worth reading on its own. */
+  summary?: string
   /** Where it came from — every event carries provenance (see PLAN.md). */
   source: string
   status: 'verified' | 'community'
@@ -23,7 +25,39 @@ export type HistEvent = {
 export type Page = { title: string; qid?: string; extract?: string; thumbnail?: string }
 
 /** The Wikidata half: slower queries, filled in behind the page. */
-export type Detail = { rulers: Ruler[]; events: HistEvent[] }
+/** Intro extracts for several articles in one call, keyed by the title asked for. */
+async function wikipediaExtracts(titles: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  if (!titles.length) return out
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    origin: '*',
+    redirects: '1',
+    prop: 'extracts',
+    exintro: '1',
+    explaintext: '1',
+    exsentences: '2',
+    exlimit: 'max',
+    titles: titles.join('|'),
+  })
+  const res = await fetch(`${WIKIPEDIA}?${params}`)
+  if (!res.ok) return out
+  const data = await res.json()
+  const byTitle = new Map<string, string>()
+  for (const page of Object.values<any>(data?.query?.pages ?? {}))
+    if (page.extract) byTitle.set(page.title, page.extract)
+  // A title we asked for may have been normalised or redirected on the way.
+  const hop = new Map<string, string>()
+  for (const list of ['normalized', 'redirects'] as const)
+    for (const step of data?.query?.[list] ?? []) hop.set(step.from, step.to)
+  for (const title of titles) {
+    const landed = hop.get(title) ?? title
+    const extract = byTitle.get(landed) ?? byTitle.get(hop.get(landed) ?? landed)
+    if (extract) out.set(title, extract)
+  }
+  return out
+}
 
 /** Keep the ruler shown next to the year the user is looking at. */
 export function rulersAt(all: Ruler[], year: number): Ruler[] {
@@ -147,11 +181,14 @@ const qidOf = (uri?: string) => uri?.split('/').pop()
 
 async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
   const rows = await sparql(`
-    SELECT ?e ?eLabel ?date ?type WHERE {
+    SELECT ?e ?eLabel ?eDescription ?date ?type ?title WHERE {
       ?e wdt:P17 wd:${qid} .
       { ?e wdt:P585 ?date } UNION { ?e wdt:P580 ?date }
       FILTER(YEAR(?date) >= ${year - 15} && YEAR(?date) <= ${year + 15})
       OPTIONAL { ?e wdt:P31 ?type }
+      OPTIONAL {
+        ?article schema:about ?e ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title
+      }
       SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
     } LIMIT 400`)
 
@@ -161,11 +198,14 @@ async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
   )
 
   const seen = new Set<string>()
-  return rows
+  const picked = rows
     .filter((r) => !rejected.has(r.e.value))
     .map((r) => ({
       label: r.eLabel?.value as string,
       year: yearOf(r.date?.value) ?? year,
+      // Wikidata's own one-liner, used when there's no article to quote.
+      summary: r.eDescription?.value as string | undefined,
+      article: r.title?.value as string | undefined,
       source: r.e.value as string,
       status: 'verified' as const,
     }))
@@ -174,10 +214,19 @@ async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
     .sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year))
     .slice(0, 12)
     .sort((a, b) => a.year - b.year)
+
+  const extracts = await wikipediaExtracts(
+    picked.map((e) => e.article).filter((t): t is string => !!t),
+  ).catch(() => new Map<string, string>())
+
+  return picked.map(({ article, ...event }) => ({
+    ...event,
+    summary: (article && extracts.get(article)) || event.summary,
+  }))
 }
 
 const pages = new Map<string, Promise<Page>>()
-const details = new Map<string, Promise<Detail>>()
+const details = new Map<string, Promise<unknown>>()
 
 export function loadPage(realm: Realm): Promise<Page> {
   let pending = pages.get(realm.NAME)
@@ -188,14 +237,22 @@ export function loadPage(realm: Realm): Promise<Page> {
   return pending
 }
 
-export function loadDetail(qid: string, year: number): Promise<Detail> {
-  const key = `${qid}|${year}`
-  let pending = details.get(key)
+/** Rulers and events are fetched apart so each shows the moment it lands. */
+export function loadRulers(qid: string, year: number): Promise<Ruler[]> {
+  const key = `rulers|${qid}|${year}`
+  let pending = details.get(key) as Promise<Ruler[]> | undefined
   if (!pending) {
-    pending = Promise.all([
-      fetchRulers(qid).catch(() => []),
-      fetchEvents(qid, year).catch(() => []),
-    ]).then(([rulers, events]) => ({ rulers: rulersAt(rulers, year), events }))
+    pending = fetchRulers(qid).then((all) => rulersAt(all, year))
+    details.set(key, pending)
+  }
+  return pending
+}
+
+export function loadEvents(qid: string, year: number): Promise<HistEvent[]> {
+  const key = `events|${qid}|${year}`
+  let pending = details.get(key) as Promise<HistEvent[]> | undefined
+  if (!pending) {
+    pending = fetchEvents(qid, year)
     details.set(key, pending)
   }
   return pending
