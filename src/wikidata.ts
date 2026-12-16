@@ -261,6 +261,21 @@ export function loadPage(realm: Realm): Promise<Page> {
   return pending
 }
 
+/** The opening lines of whatever Wikipedia says about one Wikidata item. */
+export async function loadSummary(qid: string): Promise<string | undefined> {
+  const key = `summary|${qid}`
+  let pending = details.get(key) as Promise<string | undefined> | undefined
+  if (!pending) {
+    pending = articleTitles([qid]).then(async (titles) => {
+      const title = titles.get(qid)
+      if (!title) return undefined
+      return (await wikipediaExtracts([title])).get(title)
+    })
+    details.set(key, pending)
+  }
+  return pending
+}
+
 /** Rulers and events are fetched apart so each shows the moment it lands. */
 export function loadRulers(qid: string, year: number): Promise<Ruler[]> {
   const key = `rulers|${qid}|${year}`

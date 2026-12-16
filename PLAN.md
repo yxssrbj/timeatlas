@@ -41,6 +41,18 @@ era-based palette shift drops in without a rewrite.
 └──────────────────────────────────────────────┘
 ```
 
+## Conflicts on the map
+
+Borders alone don't show what was *happening*. So the map also carries:
+
+- **Battle pins** for the year on the slider — a red dot where it was fought, hover for its
+  name, click for its opening lines from Wikipedia.
+- **Wars underway**, listed in the corner for that year. Hovering one tints the realms that
+  were fighting it, which is the quickest way to see who was in on what.
+
+Both are built into `public/conflicts.json` at release time by `scripts/build-conflicts.mjs`,
+so no query runs while someone is dragging the slider.
+
 ## Data
 
 | What | Source | Notes |
@@ -48,6 +60,9 @@ era-based palette shift drops in without a rewrite.
 | Historical borders | [Historical Basemaps](https://github.com/aourednik/historical-basemaps) (GeoJSON) | Snapshot years only. Between snapshots, show the nearest one. |
 | Rulers, events, dates, places | [Wikidata](https://www.wikidata.org) | Free, structured, broad country coverage. |
 | Portraits and images | [Wikimedia Commons](https://commons.wikimedia.org) | Public domain / free licences. |
+| Battles (place and date) | [Wikidata](https://www.wikidata.org) | ~5,000 with both coordinates and a date, 1500–2020. |
+| Wars | [Wikidata](https://www.wikidata.org) | ~1,400 with a start date, but belligerents on only about half. |
+| Wars, 1816–2007 | [Correlates of War](https://correlatesofwar.org), Inter-State v4.0 | Fills Wikidata's gap in belligerents for that stretch. Wikidata wins when both name the same war. |
 | Early societies (later) | [Seshat Databank](https://seshatdatabank.info) | For when we extend before 1500. |
 
 ### Known data limits

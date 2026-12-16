@@ -4,6 +4,7 @@ import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
 import type { Realm, RealmFeatures } from './borders'
+import type { Battle } from './conflicts'
 import { SEAS } from './seas'
 
 export type RealmFeature = Feature<Geometry, Realm>
@@ -39,11 +40,26 @@ type Props = {
   selected: RealmFeature | null
   /** Set by the search box: the realm to bring into view. */
   focus: RealmFeature | null
+  battles: Battle[]
+  /** Realms fighting the war under the pointer. */
+  atWar: Set<string>
+  onBattleHover: (battle: Battle | null, at: { x: number; y: number }) => void
+  onBattlePick: (battle: Battle) => void
   onHover: (realm: RealmFeature | null, at: { x: number; y: number }) => void
   onSelect: (realm: RealmFeature | null) => void
 }
 
-export default function WorldMap({ features, selected, focus, onHover, onSelect }: Props) {
+export default function WorldMap({
+  features,
+  selected,
+  focus,
+  battles,
+  atWar,
+  onHover,
+  onSelect,
+  onBattleHover,
+  onBattlePick,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const { width, height } = useSize(hostRef)
@@ -189,7 +205,9 @@ export default function WorldMap({ features, selected, focus, onHover, onSelect 
             {features?.features.map((realm, i) => (
               <path
                 key={`${realm.properties.NAME}-${i}`}
-                className={`realm${realm === selected ? ' selected' : ''}`}
+                className={`realm${realm === selected ? ' selected' : ''}${
+                  atWar.has(realm.properties.NAME) ? ' at-war' : ''
+                }`}
                 fill={landOf(realm.properties.NAME)}
                 d={path(realm) ?? undefined}
                 onMouseMove={(e) => onHover(realm, { x: e.clientX, y: e.clientY })}
@@ -197,6 +215,28 @@ export default function WorldMap({ features, selected, focus, onHover, onSelect 
                 onClick={() => onSelect(realm)}
               />
             ))}
+
+            <g className="battles">
+              {battles.map((battle) => {
+                const at = projection?.([battle.lon, battle.lat])
+                if (!at) return null
+                return (
+                  <g key={battle.id}>
+                    <circle className="battle" cx={at[0]} cy={at[1]} r={type(3.2)} strokeWidth={type(1.1)} />
+                    {/* A dot this small is hard to hit, so the target is wider than the mark. */}
+                    <circle
+                      className="battle-target"
+                      cx={at[0]}
+                      cy={at[1]}
+                      r={type(8)}
+                      onMouseMove={(e) => onBattleHover(battle, { x: e.clientX, y: e.clientY })}
+                      onMouseLeave={() => onBattleHover(null, { x: 0, y: 0 })}
+                      onClick={() => onBattlePick(battle)}
+                    />
+                  </g>
+                )
+              })}
+            </g>
 
             <g className="labels">
               {placed.map((label) => (

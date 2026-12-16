@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "borders": "./scripts/fetch-borders.sh",
     "check": "tsc --noEmit",
-    "test": "node --test src/*.test.ts"
+    "test": "node --test src/*.test.ts",
+    "conflicts": "node scripts/build-conflicts.mjs"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

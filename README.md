@@ -8,9 +8,12 @@ npm install
 npm run dev
 ```
 
-The border snapshots in `public/borders/` are committed, so a clone runs straight away.
-`npm run borders` re-downloads and re-simplifies them from
-[Historical Basemaps](https://github.com/aourednik/historical-basemaps).
+The border snapshots in `public/borders/` and the battles and wars in
+`public/conflicts.json` are committed, so a clone runs straight away. `npm run borders`
+re-downloads and re-simplifies the borders from
+[Historical Basemaps](https://github.com/aourednik/historical-basemaps); `npm run
+conflicts` rebuilds the conflict data from Wikidata and Correlates of War (about ten
+minutes).
 
 - [PLAN.md](PLAN.md) — what v1 is and how it works
 - [IDEAS.md](IDEAS.md) — what's parked for later
@@ -20,7 +23,9 @@ The border snapshots in `public/borders/` are committed, so a clone runs straigh
 Everything planned for v1 is in: the map with country and sea labels, the year slider
 (1500 → today, nearest snapshot shown in between), hover cards, pan and zoom, a detail
 panel that pulls its summary from Wikipedia and its rulers, portraits and events from
-Wikidata, and a search box that takes a place, a person or a year.
+Wikidata, a search box that takes a place, a person or a year, and a conflict layer:
+battle pins for the year on the slider, and the wars underway listed in the corner —
+hover one to tint the realms that were fighting it.
 
 Next up is whatever looks best from [IDEAS.md](IDEAS.md).
 

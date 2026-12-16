@@ -44,3 +44,15 @@ sources get thin. Seshat Databank is the likely addition here.
   stepping, play/animate through time).
 - Neighbour context in the detail panel — what was happening around this country at the same
   time, which is what scattered research usually misses.
+
+## Conflicts, further on
+
+The battle-and-war layer is in, but it could go further:
+
+- **Fronts, not just dots.** Battles are single points; a war's reach is really a line or a
+  region that moves year by year.
+- **Pre-1816 belligerents.** Correlates of War starts in 1816, so for earlier wars we rely
+  on whatever Wikidata names — about half of them. Brecke's Conflict Catalog (1400 on) is
+  the obvious next source, if a usable copy can be found.
+- **Scale.** Nothing on the map shows how big a battle was. Wikidata has casualty figures
+  for some; pin size could carry it, honestly marked where the number is missing.

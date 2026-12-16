@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import SearchBar from './SearchBar'
 import WorldMap, { type RealmFeature } from './WorldMap'
 import {
@@ -10,8 +10,25 @@ import {
   type RealmFeatures,
   type RealmName,
 } from './borders'
+import {
+  battlesIn,
+  loadConflicts,
+  realmsAtWar,
+  warsIn,
+  type Battle,
+  type Conflicts,
+  type War,
+} from './conflicts'
 import { placePerson, type Suggestion } from './search'
-import { loadEvents, loadPage, loadRulers, type HistEvent, type Page, type Ruler } from './wikidata'
+import {
+  loadEvents,
+  loadPage,
+  loadRulers,
+  loadSummary,
+  type HistEvent,
+  type Page,
+  type Ruler,
+} from './wikidata'
 
 const FIRST = 1500
 const LAST = new Date().getFullYear()
@@ -20,7 +37,9 @@ export default function App() {
   const [year, setYear] = useState(1700)
   const [snapshots, setSnapshots] = useState<number[]>([])
   const [loaded, setLoaded] = useState<{ year: number; features: RealmFeatures }>()
-  const [hover, setHover] = useState<{ realm: RealmFeature; x: number; y: number } | null>(null)
+  const [hover, setHover] = useState<{ title: string; note?: string; x: number; y: number } | null>(
+    null,
+  )
   const [selected, setSelected] = useState<RealmFeature | null>(null)
   const [page, setPage] = useState<Page | null>(null)
   const [rulers, setRulers] = useState<Ruler[] | null>(null)
@@ -32,11 +51,39 @@ export default function App() {
   const [focus, setFocus] = useState<RealmFeature | null>(null)
   const [looking, setLooking] = useState(false)
   const [missed, setMissed] = useState<string | null>(null)
+  const [conflicts, setConflicts] = useState<Conflicts>({ battles: [], wars: [] })
+  const [battle, setBattle] = useState<Battle | null>(null)
+  const [battleStory, setBattleStory] = useState<string | null | undefined>(undefined)
+  const [warHover, setWarHover] = useState<War | null>(null)
 
   useEffect(() => {
     snapshotYears().then(setSnapshots)
     realmNames().then(setNames).catch(() => {})
+    loadConflicts().then(setConflicts).catch(() => {})
   }, [])
+
+  const fought = useMemo(() => battlesIn(conflicts.battles, year), [conflicts, year])
+  const warring = useMemo(() => warsIn(conflicts.wars, year), [conflicts, year])
+
+  const atWar = useMemo(() => {
+    if (!warHover || !loaded) return new Set<string>()
+    return realmsAtWar(
+      warHover.sides,
+      new Set(loaded.features.features.map((f) => f.properties.NAME)),
+    )
+  }, [warHover, loaded])
+
+  useEffect(() => {
+    setBattleStory(undefined)
+    if (!battle) return
+    let current = true
+    loadSummary(battle.id)
+      .then((text) => current && setBattleStory(text ?? null))
+      .catch(() => current && setBattleStory(null))
+    return () => {
+      current = false
+    }
+  }, [battle])
 
   // A searched-for realm can only be selected once its own snapshot has arrived —
   // until then `loaded` still holds the year we came from.
@@ -140,16 +187,88 @@ export default function App() {
         features={loaded?.features}
         selected={selected}
         focus={focus}
-        onHover={(realm, at) => setHover(realm ? { realm, ...at } : null)}
-        onSelect={setSelected}
+        battles={fought}
+        atWar={atWar}
+        onHover={(realm, at) =>
+          setHover(
+            realm
+              ? {
+                  title: realm.properties.NAME,
+                  note:
+                    realm.properties.SUBJECTO !== realm.properties.NAME
+                      ? `under ${realm.properties.SUBJECTO}`
+                      : undefined,
+                  ...at,
+                }
+              : null,
+          )
+        }
+        onSelect={(realm) => {
+          setBattle(null)
+          setSelected(realm)
+        }}
+        onBattleHover={(hit, at) =>
+          setHover(hit ? { title: hit.name, note: `battle of ${hit.year}`, ...at } : null)
+        }
+        onBattlePick={(hit) => {
+          setSelected(null)
+          setBattle(hit)
+        }}
       />
 
       {hover && (
         <div className="peek" style={{ left: hover.x + 14, top: hover.y + 14 }}>
-          <h2>{hover.realm.properties.NAME}</h2>
-          {hover.realm.properties.SUBJECTO !== hover.realm.properties.NAME && (
-            <p>under {hover.realm.properties.SUBJECTO}</p>
-          )}
+          <h2>{hover.title}</h2>
+          {hover.note && <p>{hover.note}</p>}
+        </div>
+      )}
+
+      {battle && (
+        <aside className="panel">
+          <button className="close" onClick={() => setBattle(null)} aria-label="Close">
+            ×
+          </button>
+          <h1>{battle.name}</h1>
+          <p className="sub">fought in {battle.year}</p>
+          <div className="story">
+            {battleStory === undefined && <p className="note">Reading Wikipedia…</p>}
+            {battleStory === null && <p className="note">Wikipedia has no article for this one.</p>}
+            {battleStory && <p>{battleStory}</p>}
+            <p className="caveat">
+              From{' '}
+              <a
+                href={`https://www.wikidata.org/wiki/${battle.id}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Wikidata
+              </a>
+              . Verified source.
+            </p>
+          </div>
+        </aside>
+      )}
+
+      {warring.length > 0 && (
+        <div className="wars" onMouseLeave={() => setWarHover(null)}>
+          <h2>
+            {warring.length === 1 ? 'One war underway' : `${warring.length} wars underway`} in {year}
+          </h2>
+          <ul>
+            {warring.slice(0, 8).map((war) => (
+              <li
+                key={war.id}
+                className={war === warHover ? 'on' : undefined}
+                onMouseEnter={() => setWarHover(war)}
+              >
+                <span className="name">{war.name}</span>
+                <span className="span">
+                  {war.from}–{war.to ?? ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {warring.length > 8 && <p className="more">and {warring.length - 8} more</p>}
         </div>
       )}
 
