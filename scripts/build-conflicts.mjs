@@ -60,7 +60,7 @@ async function battles() {
         ?b p:P585/psv:P585 [ wikibase:timePrecision ?prec ] .
         OPTIONAL { ?b wdt:P1132 ?men }
         OPTIONAL { ?b wdt:P1120 ?dead }
-        OPTIONAL { ?b wdt:P361 ?of }
+        OPTIONAL { ?b wdt:P361+ ?of }
         FILTER(YEAR(?date) >= ${a} && YEAR(?date) <= ${b})
         SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
       }`)
@@ -74,7 +74,9 @@ async function battles() {
       const men = Number(r.men?.value) || undefined
       const dead = Number(r.dead?.value) || undefined
       // Which war it belonged to, and when in the year: together these let the map walk a
-      // campaign in the order it was actually fought.
+      // campaign in the order it was actually fought. Wikidata hangs a battle off its
+      // campaign or theatre, not the war itself, so the whole part-of chain is followed
+      // and trimmed to the wars we keep once those are known.
       const of = r.of ? qidOf(r.of.value) : undefined
       const already = found.get(qid)
       if (already) {
@@ -196,10 +198,21 @@ for (const war of cow) {
 }
 wars.sort((a, b) => a.from - b.from)
 
+// The part-of chain runs battle -> campaign -> theatre -> war. Only ids the map can look
+// up are worth shipping, so every other link is dropped here.
+const warIds = new Set(wars.map((w) => w.id))
+let attached = 0
+for (const battle of fought) {
+  battle.of = battle.of.filter((id) => warIds.has(id))
+  if (battle.of.length) attached++
+}
+const fought_in = new Set(fought.flatMap((b) => b.of))
+
 writeFileSync(OUT, JSON.stringify({ battles: fought, wars }))
 const named = wars.filter((w) => w.sides.length).length
 console.log(
   `conflicts.json: ${fought.length} battles, ${wars.length} wars ` +
     `(${added} added and ${filled} given belligerents by Correlates of War; ` +
-    `${named} named in all)`,
+    `${named} named in all). ${attached} battles belong to a war we keep, ` +
+    `covering ${fought_in.size} wars.`,
 )

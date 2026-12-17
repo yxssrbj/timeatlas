@@ -87,6 +87,13 @@ export default function App() {
   // Hovering a war previews who fought it; clicking one keeps that showing.
   const litWar = warHover ?? chosenWar
 
+  /** The battles Wikidata says belong to this war. Empty for most of them, so the panel
+   *  says so rather than leaving the map looking broken. */
+  const itsBattles = useMemo(
+    () => (chosenWar ? conflicts.battles.filter((b) => b.of.includes(chosenWar.id)) : []),
+    [conflicts, chosenWar],
+  )
+
   /** Which of a war's belligerents the map can actually draw, by the name the war uses. */
   const drawable = useMemo(
     () =>
@@ -338,6 +345,12 @@ export default function App() {
             </ul>
           ) : (
             <p className="note">No belligerents recorded for this war.</p>
+          )}
+          {!itsBattles.length && (
+            <p className="note">
+              No battle in our data names this war, so nothing is marked where it was
+              fought. The figures still show who marched against whom.
+            </p>
           )}
           <p className="caveat">
             The figures on the map are a stylised reading: the sources give who fought,
