@@ -197,15 +197,17 @@ export default function App() {
     setRulers(null)
     setEvents(null)
     setFailed(false)
-    if (!selected) return
+    // Whether a Wikipedia match can be this realm depends on the year, so the lookup
+    // waits for the snapshot year and runs again when it changes.
+    if (!selected || shown === null) return
     let current = true
-    loadPage(selected.properties)
+    loadPage(selected.properties, shown)
       .then((p) => current && setPage(p))
       .catch(() => current && setFailed(true))
     return () => {
       current = false
     }
-  }, [selected])
+  }, [selected, shown])
 
   // Rulers and events are keyed on the snapshot year, not the slider, so dragging
   // doesn't fire a query a tick. These queries are slow, so they fill in behind the page.

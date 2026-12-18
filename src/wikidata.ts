@@ -83,7 +83,50 @@ const titleFromUrl = (url: string): string | undefined => {
   return m ? decodeURIComponent(m[1]) : undefined
 }
 
-async function wikipediaPage(realm: Realm) {
+/** Things a realm is not. Wikipedia's search answers a bare name with whatever ranks
+ *  first, which for "Thiin" is a language, for "Wakaya" an island in Fiji and for
+ *  "Pisones" a poem by Horace. Checked against Wikidata's own one-line description, which
+ *  also names a disambiguation page as one. */
+const NOT_A_REALM =
+  /\b(language|dialect|poem|film|song|album|novel|book|surname|given name|genus|species|disambiguation|island in|municipality|crater|mountain|river)\b/i
+
+/** Could this entity be the realm standing there that year? Dates it cannot have lived
+ *  through rule it out: Illinois the US state begins in 1818, so it is not the Illinois
+ *  of 1700. Nothing on record is not a reason to reject — most peoples carry no dates. */
+export function couldBeRealm(
+  facts: { description?: string; born?: number; died?: number },
+  year: number,
+): boolean {
+  if (facts.description && NOT_A_REALM.test(facts.description)) return false
+  if (facts.born !== undefined && facts.born > year) return false
+  if (facts.died !== undefined && facts.died < year) return false
+  return true
+}
+
+/** One entity's description and life span, in a single call. */
+async function entityFacts(qid: string) {
+  const params = new URLSearchParams({
+    action: 'wbgetentities',
+    format: 'json',
+    origin: '*',
+    props: 'claims|descriptions',
+    languages: 'en',
+    ids: qid,
+  })
+  const res = await fetch(`${WIKIDATA_API}?${params}`)
+  if (!res.ok) return undefined
+  const entity = (await res.json())?.entities?.[qid]
+  if (!entity) return undefined
+  const when = (prop: string) =>
+    yearOf(entity.claims?.[prop]?.[0]?.mainsnak?.datavalue?.value?.time)
+  return {
+    description: entity.descriptions?.en?.value as string | undefined,
+    born: when('P571') ?? when('P580'),
+    died: when('P576') ?? when('P582'),
+  }
+}
+
+async function wikipediaPage(realm: Realm, year: number) {
   const direct = realm.wikipedia ? titleFromUrl(realm.wikipedia) : undefined
   const params = new URLSearchParams({
     action: 'query',
@@ -102,9 +145,17 @@ async function wikipediaPage(realm: Realm) {
   const data = await res.json()
   const page: any = Object.values(data?.query?.pages ?? {})[0]
   if (!page || page.missing !== undefined) return undefined
+  const qid = page.pageprops?.wikibase_item as string | undefined
+  // A link from the border source is an assertion; a search hit is a guess, so it is the
+  // guess that has to prove itself. Walking further down the results only finds the next
+  // piece of noise (Modena's second hit is a Ferrari), so a failed check shows nothing.
+  if (!direct && qid) {
+    const facts = await entityFacts(qid)
+    if (facts && !couldBeRealm(facts, year)) return undefined
+  }
   return {
     title: page.title as string,
-    qid: page.pageprops?.wikibase_item as string | undefined,
+    qid,
     extract: page.extract as string | undefined,
     thumbnail: page.thumbnail?.source as string | undefined,
   }
@@ -121,8 +172,9 @@ async function sparql(query: string): Promise<any[]> {
 
 const yearOf = (iso?: string): number | undefined => {
   if (!iso) return undefined
-  // Wikidata writes years before 1 CE as "-0044-...", so keep the sign.
-  const m = /^(-?\d+)/.exec(iso)
+  // Wikidata writes years before 1 CE as "-0044-..." and, through the entity API, years
+  // after it as "+1818-...", so both signs have to be allowed through.
+  const m = /^([+-]?\d+)/.exec(iso)
   return m ? Number(m[1]) : undefined
 }
 
@@ -258,11 +310,13 @@ async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
 const pages = new Map<string, Promise<Page>>()
 const details = new Map<string, Promise<unknown>>()
 
-export function loadPage(realm: Realm): Promise<Page> {
-  let pending = pages.get(realm.NAME)
+export function loadPage(realm: Realm, year: number): Promise<Page> {
+  // Keyed by year as well as name: whether a match can be the realm depends on the year.
+  const key = `${realm.NAME}|${year}`
+  let pending = pages.get(key)
   if (!pending) {
-    pending = wikipediaPage(realm).then((page) => page ?? { title: realm.NAME })
-    pages.set(realm.NAME, pending)
+    pending = wikipediaPage(realm, year).then((page) => page ?? { title: realm.NAME })
+    pages.set(key, pending)
   }
   return pending
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rulersAt } from './wikidata.ts'
+import { couldBeRealm, rulersAt } from './wikidata.ts'
 
 test('picks the ruler whose reign covers the year', () => {
   const all = [
@@ -50,4 +50,32 @@ test('a sovereign outranks a minister reigning the same year', () => {
     rulersAt(all, 1700).map((r) => r.name),
     ['Sultan', 'Vizier'],
   )
+})
+
+test('a match that cannot have existed that year is refused', () => {
+  // Wikipedia's first hit for "Illinois" is the US state, founded in 1818.
+  assert.equal(couldBeRealm({ description: 'state of the United States', born: 1818 }, 1700), false)
+  assert.equal(couldBeRealm({ description: 'empire', born: 1302, died: 1922 }, 1700), true)
+  assert.equal(couldBeRealm({ description: 'khanate', born: 1511, died: 1920 }, 1500), false)
+})
+
+test('a match of the wrong kind is refused, whatever its dates', () => {
+  for (const description of [
+    'nearly extinct Australian Aboriginal language',
+    'Latin poem by Horace',
+    'privately owned island in Fiji',
+    'Wikimedia disambiguation page',
+    'Italian city and municipality',
+  ])
+    assert.equal(couldBeRealm({ description }, 1700), false, description)
+})
+
+test('peoples with no dates and a plain description are kept', () => {
+  for (const description of [
+    'Aboriginal people indigenous to southern Queensland',
+    'ethnic group',
+    'plateau region in west China',
+    '',
+  ])
+    assert.equal(couldBeRealm({ description }, 1700), true, description)
 })
