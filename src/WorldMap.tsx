@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { geoCentroid, geoContains, geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoBounds, geoCentroid, geoContains, geoNaturalEarth1, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
@@ -9,7 +9,7 @@ import { SEAS } from './seas'
 import Theatre from './Theatre.tsx'
 import { buildScene, type Point } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
-import { rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
+import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
 
@@ -60,7 +60,8 @@ type Props = {
   snapshot: number | null
   onBattleHover: (battle: Battle | null, at: { x: number; y: number }) => void
   onBattlePick: (battle: Battle) => void
-  onHover: (realm: RealmFeature | null, at: { x: number; y: number }) => void
+  /** `ruler` is who held the province under the pointer, when the province layer is on. */
+  onHover: (realm: RealmFeature | null, at: { x: number; y: number }, ruler?: string) => void
   onSelect: (realm: RealmFeature | null) => void
 }
 
@@ -166,6 +167,27 @@ export default function WorldMap({
       <path key={name} className="province" fill={land.colour} d={land.d.join(' ')} />
     ))
   }, [provinceShapes, holdings, snapshot])
+
+  const provinceBoxes = useMemo(
+    () => (provinces ? provinces.features.map((f) => geoBounds(f)) : []),
+    [provinces],
+  )
+
+  /** The provinces take no clicks, so the realm under the pointer keeps answering it; this
+   *  asks which province lies at the same spot, so the hover card can say who held it. */
+  const rulerUnder = (clientX: number, clientY: number): string | undefined => {
+    if (!provinces || snapshot === null || !projection || !svgRef.current) return undefined
+    const box = svgRef.current.getBoundingClientRect()
+    const spot = projection.invert?.([
+      transform.invertX(clientX - box.left),
+      transform.invertY(clientY - box.top),
+    ])
+    if (!spot) return undefined
+    for (const [i, f] of provinces.features.entries())
+      if (inBounds(provinceBoxes[i], spot) && geoContains(f, spot))
+        return rulerAt(holdings, snapshot, i)?.[0]
+    return undefined
+  }
 
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>(null)
 
@@ -277,7 +299,9 @@ export default function WorldMap({
                 }${grown.has(realm.properties.NAME) ? ' grown' : ''}`}
                 fill={landOf(realm.properties.NAME)}
                 d={path(realm) ?? undefined}
-                onMouseMove={(e) => onHover(realm, { x: e.clientX, y: e.clientY })}
+                onMouseMove={(e) =>
+                  onHover(realm, { x: e.clientX, y: e.clientY }, rulerUnder(e.clientX, e.clientY))
+                }
                 onMouseLeave={() => onHover(null, { x: 0, y: 0 })}
                 onClick={() => onSelect(realm)}
               />

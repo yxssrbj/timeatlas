@@ -49,3 +49,16 @@ export function rulerAt(
   const slot = row?.[at]
   return slot ? holdings!.rulers[slot - 1] : undefined
 }
+
+/** A quick box test before the real one: geoContains walks every ring of a polygon, which
+ *  is far too much work for two and a half thousand provinces on every mouse move, while a
+ *  bounding box rules out all but a handful. A box that crosses the date line has its east
+ *  edge west of its west edge, and wraps the long way round. */
+export function inBounds(
+  bounds: [[number, number], [number, number]],
+  [lon, lat]: [number, number],
+): boolean {
+  const [[west, south], [east, north]] = bounds
+  if (lat < south || lat > north) return false
+  return west <= east ? lon >= west && lon <= east : lon >= west || lon <= east
+}

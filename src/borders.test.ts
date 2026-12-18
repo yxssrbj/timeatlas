@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { geoArea } from 'd3-geo'
 import { biggestNamed, fixWinding } from './borders.ts'
-import { rulerAt } from './provinces.ts'
+import { inBounds, rulerAt } from './provinces.ts'
 
 const square = (ring: number[][]) => ({
   type: 'Feature' as const,
@@ -102,4 +102,22 @@ test('a province shows its ruler only where the year has one', () => {
   assert.equal(rulerAt(holdings, 2012, 0), undefined)
   assert.equal(rulerAt(holdings, 1650, 0), undefined)
   assert.equal(rulerAt(undefined, 1700, 0), undefined)
+})
+
+test('the box test rules a point in or out, date line included', () => {
+  const spain: [[number, number], [number, number]] = [
+    [-9, 36],
+    [3, 44],
+  ]
+  assert.equal(inBounds(spain, [-3, 40]), true)
+  assert.equal(inBounds(spain, [10, 40]), false)
+  assert.equal(inBounds(spain, [-3, 50]), false)
+  // Chukotka runs across the date line: its east edge sits west of its west edge.
+  const chukotka: [[number, number], [number, number]] = [
+    [170, 62],
+    [-173, 70],
+  ]
+  assert.equal(inBounds(chukotka, [179, 65]), true)
+  assert.equal(inBounds(chukotka, [-178, 65]), true)
+  assert.equal(inBounds(chukotka, [100, 65]), false)
 })

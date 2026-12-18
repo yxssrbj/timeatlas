@@ -279,13 +279,17 @@ export default function App() {
         provinces={provincesOn ? provinces : undefined}
         holdings={holdings}
         snapshot={shown}
-        onHover={(realm, at) =>
+        onHover={(realm, at, ruler) =>
           setHover(
             realm
               ? {
                   title: realm.properties.NAME,
-                  note:
-                    realm.properties.SUBJECTO !== realm.properties.NAME
+                  // With provinces on, the card says who held this exact ground, which can
+                  // differ from the realm drawn there — that difference is the point. When
+                  // both sources agree, saying so twice reads like a mistake.
+                  note: ruler && ruler !== realm.properties.NAME
+                    ? `held by ${ruler}`
+                    : realm.properties.SUBJECTO !== realm.properties.NAME
                       ? `under ${realm.properties.SUBJECTO}`
                       : undefined,
                   ...at,
