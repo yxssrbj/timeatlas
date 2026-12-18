@@ -302,6 +302,9 @@ export default function App() {
           setChosenWar(null)
           setSelected(realm)
         }}
+        onGroundHover={(ground, at) =>
+          setHover(ground ? { title: ground.province, note: `held by ${ground.ruler}`, ...at } : null)
+        }
         onBattleHover={(hit, at) =>
           setHover(hit ? { title: hit.name, note: `battle of ${hit.year}`, ...at } : null)
         }

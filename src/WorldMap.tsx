@@ -12,6 +12,7 @@ import { citiesNear, type City } from './cities.ts'
 import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
+export type Ground = { province: string; ruler: string }
 
 const LANDS = 6
 /** A label needs about this much room on screen before it's worth drawing. */
@@ -62,6 +63,9 @@ type Props = {
   onBattlePick: (battle: Battle) => void
   /** `ruler` is who held the province under the pointer, when the province layer is on. */
   onHover: (realm: RealmFeature | null, at: { x: number; y: number }, ruler?: string) => void
+  /** A province where the realm layer draws nothing: sea to Historical Basemaps, land to
+   *  Chronas. Only fires while the province layer is on. */
+  onGroundHover: (ground: Ground | null, at: { x: number; y: number }) => void
   onSelect: (realm: RealmFeature | null) => void
 }
 
@@ -79,6 +83,7 @@ export default function WorldMap({
   holdings,
   snapshot,
   onHover,
+  onGroundHover,
   onSelect,
   onBattleHover,
   onBattlePick,
@@ -175,7 +180,7 @@ export default function WorldMap({
 
   /** The provinces take no clicks, so the realm under the pointer keeps answering it; this
    *  asks which province lies at the same spot, so the hover card can say who held it. */
-  const rulerUnder = (clientX: number, clientY: number): string | undefined => {
+  const groundUnder = (clientX: number, clientY: number): Ground | undefined => {
     if (!provinces || snapshot === null || !projection || !svgRef.current) return undefined
     const box = svgRef.current.getBoundingClientRect()
     const spot = projection.invert?.([
@@ -183,9 +188,11 @@ export default function WorldMap({
       transform.invertY(clientY - box.top),
     ])
     if (!spot) return undefined
-    for (const [i, f] of provinces.features.entries())
-      if (inBounds(provinceBoxes[i], spot) && geoContains(f, spot))
-        return rulerAt(holdings, snapshot, i)?.[0]
+    for (const [i, f] of provinces.features.entries()) {
+      if (!inBounds(provinceBoxes[i], spot) || !geoContains(f, spot)) continue
+      const ruler = rulerAt(holdings, snapshot, i)
+      return ruler ? { province: f.properties.name, ruler: ruler[0] } : undefined
+    }
     return undefined
   }
 
@@ -290,7 +297,17 @@ export default function WorldMap({
       <svg ref={svgRef} className="map" width={width} height={height}>
         {path && (
           <g transform={transform.toString()}>
-            <path className="sphere" d={path({ type: 'Sphere' }) ?? undefined} />
+            <path
+              className="sphere"
+              d={path({ type: 'Sphere' }) ?? undefined}
+              onMouseMove={(e) =>
+                onGroundHover(groundUnder(e.clientX, e.clientY) ?? null, {
+                  x: e.clientX,
+                  y: e.clientY,
+                })
+              }
+              onMouseLeave={() => onGroundHover(null, { x: 0, y: 0 })}
+            />
             {features?.features.map((realm, i) => (
               <path
                 key={`${realm.properties.NAME}-${i}`}
@@ -300,7 +317,7 @@ export default function WorldMap({
                 fill={landOf(realm.properties.NAME)}
                 d={path(realm) ?? undefined}
                 onMouseMove={(e) =>
-                  onHover(realm, { x: e.clientX, y: e.clientY }, rulerUnder(e.clientX, e.clientY))
+                  onHover(realm, { x: e.clientX, y: e.clientY }, groundUnder(e.clientX, e.clientY)?.ruler)
                 }
                 onMouseLeave={() => onHover(null, { x: 0, y: 0 })}
                 onClick={() => onSelect(realm)}
