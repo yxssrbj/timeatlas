@@ -13,7 +13,8 @@ The border snapshots in `public/borders/` and the battles and wars in
 re-downloads and re-simplifies the borders from
 [Historical Basemaps](https://github.com/aourednik/historical-basemaps); `npm run
 conflicts` rebuilds the conflict data from Wikidata and Correlates of War (about ten
-minutes).
+minutes); `npm run crosswalk` rebuilds `public/borders/realms.json`, which says which
+Wikidata item each realm name is, so the detail panel never has to guess from the name.
 
 - [PLAN.md](PLAN.md) — what v1 is and how it works
 - [IDEAS.md](IDEAS.md) — what's parked for later

@@ -10,7 +10,8 @@
     "borders": "./scripts/fetch-borders.sh",
     "check": "tsc --noEmit",
     "test": "node --test src/*.test.ts",
-    "conflicts": "node scripts/build-conflicts.mjs"
+    "conflicts": "node scripts/build-conflicts.mjs",
+    "crosswalk": "node scripts/build-crosswalk.mjs"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

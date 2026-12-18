@@ -126,8 +126,25 @@ async function entityFacts(qid: string) {
   }
 }
 
+/** Realm name -> Wikidata id, built at release time by scripts/build-crosswalk.mjs. A name
+ *  in here was matched against Wikidata's own labels and aliases and existed while the map
+ *  drew that name, so it is an answer rather than a guess, and it answers for every year
+ *  the name appears. A name missing from it falls back to the checked search below. */
+let crosswalk: Promise<Record<string, string>> | undefined
+const realmIds = (): Promise<Record<string, string>> =>
+  (crosswalk ??= fetch('borders/realms.json')
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({})))
+
 async function wikipediaPage(realm: Realm, year: number) {
-  const direct = realm.wikipedia ? titleFromUrl(realm.wikipedia) : undefined
+  const known = (await realmIds())[realm.NAME]
+  const direct = realm.wikipedia
+    ? titleFromUrl(realm.wikipedia)
+    : known
+      ? (await articleTitles([known])).get(known)
+      : undefined
+  // Known, but with no article of its own: the id alone still carries rulers and events.
+  if (known && !direct) return { title: realm.NAME, qid: known }
   const params = new URLSearchParams({
     action: 'query',
     format: 'json',
