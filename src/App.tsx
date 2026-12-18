@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import SearchBar from './SearchBar'
 import WorldMap, { type RealmFeature } from './WorldMap'
+import { loadHoldings, loadProvinces, type Holdings, type ProvinceFeatures } from './provinces.ts'
 import {
   biggestNamed,
   loadSnapshot,
@@ -233,6 +234,27 @@ export default function App() {
     }
   }, [page, shown])
 
+  // The province layer is heavier than the rest of the map put together, so nothing is
+  // fetched until someone asks to see it.
+  const [provincesOn, setProvincesOn] = useState(false)
+  const [provinces, setProvinces] = useState<ProvinceFeatures>()
+  const [holdings, setHoldings] = useState<Holdings>()
+
+  useEffect(() => {
+    if (!provincesOn || provinces) return
+    let current = true
+    Promise.all([loadProvinces(), loadHoldings()])
+      .then(([shapes, held]) => {
+        if (!current) return
+        setProvinces(shapes)
+        setHoldings(held)
+      })
+      .catch(() => current && setProvincesOn(false))
+    return () => {
+      current = false
+    }
+  }, [provincesOn, provinces])
+
   return (
     <div className={battle || chosenWar || selected ? 'app reading' : 'app'}>
       <SearchBar
@@ -254,6 +276,9 @@ export default function App() {
         warId={litWar?.id}
         cities={cities}
         grown={grown}
+        provinces={provincesOn ? provinces : undefined}
+        holdings={holdings}
+        snapshot={shown}
         onHover={(realm, at) =>
           setHover(
             realm
@@ -518,6 +543,13 @@ export default function App() {
                 ? 'borders surveyed this year'
                 : `nearest survey: ${shown}`}
           </span>
+          <button
+            className="layer"
+            aria-pressed={provincesOn}
+            onClick={() => setProvincesOn((on) => !on)}
+          >
+            Provinces
+          </button>
         </div>
         <input
           type="range"

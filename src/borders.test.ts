@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { geoArea } from 'd3-geo'
 import { biggestNamed, fixWinding } from './borders.ts'
+import { rulerAt } from './provinces.ts'
 
 const square = (ring: number[][]) => ({
   type: 'Feature' as const,
@@ -83,4 +84,22 @@ test('the largest piece wins when a snapshot repeats a name', () => {
   }
   assert.equal(biggestNamed(features, 'Ottoman Empire'), large)
   assert.equal(biggestNamed(features, 'Nowhere'), undefined)
+})
+
+test('a province shows its ruler only where the year has one', () => {
+  const holdings = {
+    provinces: 3,
+    rulers: [
+      ['Spanish Empire', 'rgb(199,170,0)'],
+      ['Kingdom of England', 'rgb(181,0,51)'],
+    ] as [string, string][],
+    held: { 1700: [2, 0, 1], 2012: [] },
+  }
+  assert.deepEqual(rulerAt(holdings, 1700, 0), ['Kingdom of England', 'rgb(181,0,51)'])
+  assert.deepEqual(rulerAt(holdings, 1700, 2), ['Spanish Empire', 'rgb(199,170,0)'])
+  // Nobody held it, the year has no ownership published, and the year is not a snapshot.
+  assert.equal(rulerAt(holdings, 1700, 1), undefined)
+  assert.equal(rulerAt(holdings, 2012, 0), undefined)
+  assert.equal(rulerAt(holdings, 1650, 0), undefined)
+  assert.equal(rulerAt(undefined, 1700, 0), undefined)
 })

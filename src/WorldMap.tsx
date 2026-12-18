@@ -9,6 +9,7 @@ import { SEAS } from './seas'
 import Theatre from './Theatre.tsx'
 import { buildScene, type Point } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
+import { rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
 
@@ -52,6 +53,11 @@ type Props = {
   cities: City[]
   /** Realms that were not on the map at the last survey, so their gain can be shown. */
   grown: Set<string>
+  /** The province layer, loaded only once someone turns it on. */
+  provinces: ProvinceFeatures | undefined
+  holdings: Holdings | undefined
+  /** The surveyed year the provinces are coloured for — not the year on the slider. */
+  snapshot: number | null
   onBattleHover: (battle: Battle | null, at: { x: number; y: number }) => void
   onBattlePick: (battle: Battle) => void
   onHover: (realm: RealmFeature | null, at: { x: number; y: number }) => void
@@ -68,6 +74,9 @@ export default function WorldMap({
   warId,
   cities,
   grown,
+  provinces,
+  holdings,
+  snapshot,
   onHover,
   onSelect,
   onBattleHover,
@@ -132,6 +141,31 @@ export default function WorldMap({
     () => (scene ? citiesNear(cities, scene.routes.flatMap((r) => r.points), year) : []),
     [scene, cities, year],
   )
+
+  /** Province outlines cost more to draw than the realms do, and they only change when the
+   *  map is resized, so they are kept rather than rebuilt on every zoom. */
+  const provinceShapes = useMemo(
+    () => (provinces && path ? provinces.features.map((f) => path(f) ?? undefined) : []),
+    [provinces, path],
+  )
+
+  /** One path per ruler, not one per province: a ruler's provinces share a colour, so
+   *  joining their outlines draws the same picture while the browser repaints a hundred
+   *  shapes on each zoom instead of two thousand. */
+  const provinceFills = useMemo(() => {
+    if (snapshot === null || !provinceShapes.length) return null
+    const byRuler = new Map<string, { colour: string; d: string[] }>()
+    for (const [i, d] of provinceShapes.entries()) {
+      const ruler = rulerAt(holdings, snapshot, i)
+      if (!ruler || !d) continue
+      const land = byRuler.get(ruler[0]) ?? { colour: ruler[1], d: [] }
+      land.d.push(d)
+      byRuler.set(ruler[0], land)
+    }
+    return [...byRuler].map(([name, land]) => (
+      <path key={name} className="province" fill={land.colour} d={land.d.join(' ')} />
+    ))
+  }, [provinceShapes, holdings, snapshot])
 
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>(null)
 
@@ -248,6 +282,14 @@ export default function WorldMap({
                 onClick={() => onSelect(realm)}
               />
             ))}
+
+            {/* Up close the provinces are worth seeing one by one; from far out the
+                outlines are noise, and one ruler's land should read as one block, the way
+                the realms underneath do. The class carries that, so zooming changes one
+                attribute instead of two thousand. */}
+            {provinceFills && (
+              <g className={k > 3 ? 'provinces outlined' : 'provinces'}>{provinceFills}</g>
+            )}
 
             <g className="battles">
               {battles.map((battle) => {

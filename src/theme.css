@@ -392,3 +392,25 @@ body {
   border-left: 3px solid #a8453c;
   padding-left: 0.65rem;
 }
+
+/* Provinces sit over the realms as a wash of colour, and take no clicks: the map
+   underneath keeps answering the pointer exactly as it did before. */
+.provinces { pointer-events: none; }
+/* A non-scaling stroke keeps its width through any zoom without redrawing the paths. */
+.province { fill-opacity: 0.55; stroke: none; vector-effect: non-scaling-stroke; }
+.provinces.outlined .province { stroke: #0d0b0799; stroke-width: 0.4px; }
+
+.years .layer {
+  margin-left: 0.8rem;
+  padding: 0.12rem 0.5rem;
+  font: inherit;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: none;
+  border: 1px solid var(--rule);
+  cursor: pointer;
+}
+.years .layer:hover { color: var(--ink); }
+.years .layer[aria-pressed='true'] { color: var(--gold); border-color: var(--gold); }
