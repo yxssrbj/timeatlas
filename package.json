@@ -12,7 +12,8 @@
     "test": "node --test src/*.test.ts",
     "conflicts": "node scripts/build-conflicts.mjs",
     "crosswalk": "node scripts/build-crosswalk.mjs",
-    "provinces": "./scripts/fetch-provinces.sh"
+    "provinces": "./scripts/fetch-provinces.sh",
+    "relief": "./scripts/fetch-relief.sh"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

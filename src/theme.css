@@ -10,12 +10,19 @@
   --rule: #6d6250aa;
   --gold: #c9a44e;
 
-  --land-1: #4a4433;
-  --land-2: #35332a;
-  --land-3: #564b36;
-  --land-4: #3e3c2f;
-  --land-5: #4f4634;
-  --land-6: #2d2d26;
+  /* Muted pigments, far enough apart that neighbours never blur together; look.ts keeps
+     neighbours on different ones. Land nobody claimed stays neutral. */
+  --hue-1: #8a7340;
+  --hue-2: #8c5442;
+  --hue-3: #64744f;
+  --hue-4: #4e6478;
+  --hue-5: #6e5068;
+  --hue-6: #6b5a44;
+  --hue-7: #4b6e68;
+  --hue-8: #84605a;
+  --hue-9: #77743f;
+  --hue-10: #5a5a7a;
+  --unclaimed: #34352f;
 
   /* On a dark map a glyph is light and its halo dark: the opposite of parchment. */
   --glyph: #e8dcc2;
@@ -50,8 +57,7 @@ body {
 
 .realm {
   stroke: var(--ink);
-  stroke-width: 0.4;
-  stroke-opacity: 0.45;
+  stroke-width: 0;
   vector-effect: non-scaling-stroke;
   transition: fill-opacity 120ms ease;
 }
@@ -247,8 +253,8 @@ body {
 
 /* A country at war carries a wash and a faint heat, as the documentary atlases do it. */
 .realm.at-war {
-  fill: #a8453c;
-  fill-opacity: 0.62;
+  fill: url(#war);
+  fill-opacity: 0.8;
   stroke-opacity: 0.9;
   filter: drop-shadow(0 0 10px #d4473c66);
 }
@@ -366,7 +372,7 @@ body {
 @keyframes rising {
   from { fill-opacity: 0.08; stroke-opacity: 0; }
   60% { fill-opacity: 0.95; }
-  to { fill-opacity: 1; stroke-opacity: 0.45; }
+  to { fill-opacity: 1; stroke-opacity: 0; }
 }
 .realm.grown { animation: rising 1.6s ease-out; }
 
@@ -414,3 +420,14 @@ body {
 }
 .years .layer:hover { color: var(--ink); }
 .years .layer[aria-pressed='true'] { color: var(--gold); border-color: var(--gold); }
+
+/* --- the ground: graticule, shallow water, relief, borders ----------- */
+.underlay, .overlay { pointer-events: none; }
+.underlay path, .overlay path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.graticule { stroke: #b9c7cf; stroke-opacity: 0.06; stroke-width: 0.5; }
+.shelf-wide { stroke: #2b4a58; stroke-width: 11; stroke-opacity: 0.18; }
+.shelf-near { stroke: #3d6273; stroke-width: 4; stroke-opacity: 0.35; }
+.relief { opacity: 0.85; }
+.overlay .faint { stroke: #0b0d10; stroke-width: 0.4; stroke-opacity: 0.4; }
+.overlay .crisp { stroke: #0b0d10; stroke-width: 1; stroke-opacity: 0.85; }
+.overlay .coast { stroke: #e9dcbf; stroke-width: 0.7; stroke-opacity: 0.55; }

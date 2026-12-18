@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { geoBounds, geoCentroid, geoContains, geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoBounds, geoCentroid, geoContains, geoGraticule10, geoNaturalEarth1, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
@@ -9,21 +9,14 @@ import { SEAS } from './seas'
 import Theatre from './Theatre.tsx'
 import { buildScene, type Point } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
+import { lookOf } from './look.ts'
 import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
 export type Ground = { province: string; ruler: string }
 
-const LANDS = 6
 /** A label needs about this much room on screen before it's worth drawing. */
 const LABEL_ROOM = 1100
-
-/** Stable muted fill per realm, so a country keeps its colour across years. */
-function landOf(name: string): string {
-  let h = 0
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) | 0
-  return `var(--land-${(Math.abs(h) % LANDS) + 1})`
-}
 
 function useSize(ref: React.RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -105,6 +98,22 @@ export default function WorldMap({
   }, [width, height])
 
   const path = useMemo(() => (projection ? geoPath(projection) : null), [projection])
+
+  /** Coast, borders by weight, and a hue per realm that its neighbours don't share. */
+  const look = useMemo(() => (features ? lookOf(features) : undefined), [features])
+  /** The paths that don't change with zoom: drawn once per snapshot or resize, not per frame. */
+  const ground = useMemo(() => {
+    if (!path || !look) return undefined
+    const [[x0, y0], [x1, y1]] = path.bounds({ type: 'Sphere' })
+    return {
+      graticule: path(geoGraticule10()) ?? undefined,
+      coast: path(look.coast) ?? undefined,
+      crisp: path(look.crisp) ?? undefined,
+      faint: path(look.faint) ?? undefined,
+      // scripts/build-relief.mjs draws the relief over exactly the projected sphere.
+      relief: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 },
+    }
+  }, [path, look])
 
   /** One label per realm, placed on its largest piece. */
   const realmLabels = useMemo(() => {
@@ -308,13 +317,21 @@ export default function WorldMap({
               }
               onMouseLeave={() => onGroundHover(null, { x: 0, y: 0 })}
             />
+            {ground && (
+              <g className="underlay">
+                <path className="graticule" d={ground.graticule} />
+                {/* Shallow water: a soft light band along the coast. */}
+                <path className="shelf-wide" d={ground.coast} />
+                <path className="shelf-near" d={ground.coast} />
+              </g>
+            )}
             {features?.features.map((realm, i) => (
               <path
                 key={`${realm.properties.NAME}-${i}`}
                 className={`realm${realm === selected ? ' selected' : ''}${
                   atWar.has(realm.properties.NAME) ? ' at-war' : ''
                 }${grown.has(realm.properties.NAME) ? ' grown' : ''}`}
-                fill={landOf(realm.properties.NAME)}
+                fill={look && look.hue[i] >= 0 ? `var(--hue-${look.hue[i] + 1})` : 'var(--unclaimed)'}
                 d={path(realm) ?? undefined}
                 onMouseMove={(e) =>
                   onHover(realm, { x: e.clientX, y: e.clientY }, groundUnder(e.clientX, e.clientY)?.ruler)
@@ -323,6 +340,15 @@ export default function WorldMap({
                 onClick={() => onSelect(realm)}
               />
             ))}
+
+            {ground && (
+              <g className="overlay">
+                <image className="relief" href="relief.png" preserveAspectRatio="none" {...ground.relief} />
+                <path className="faint" d={ground.faint} />
+                <path className="crisp" d={ground.crisp} />
+                <path className="coast" d={ground.coast} />
+              </g>
+            )}
 
             {/* Up close the provinces are worth seeing one by one; from far out the
                 outlines are noise, and one ruler's land should read as one block, the way
@@ -375,6 +401,25 @@ export default function WorldMap({
             </g>
           </g>
         )}
+        <defs>
+          {/* A realm at war is striped, so it reads as at war over any hue, red ones too.
+              The stripes keep their width on screen through the zoom. */}
+          <pattern id="war" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform={`scale(${1 / k}) rotate(45)`}>
+            <rect width="7" height="7" fill="#8e302b" />
+            <rect width="3" height="7" fill="#c9473c" />
+          </pattern>
+          <filter id="grain" x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
+            <feColorMatrix values="0 0 0 0 0.93  0 0 0 0 0.87  0 0 0 0 0.75  0 0 0 0.09 0" />
+          </filter>
+          <radialGradient id="rim" cx="50%" cy="50%" r="75%">
+            <stop offset="55%" stopColor="#000" stopOpacity="0" />
+            <stop offset="100%" stopColor="#000" stopOpacity="0.55" />
+          </radialGradient>
+        </defs>
+        {/* Paper grain and a darkened rim, fixed to the screen so zooming never redraws them. */}
+        <rect className="overlay" width={width} height={height} filter="url(#grain)" />
+        <rect className="overlay" width={width} height={height} fill="url(#rim)" />
       </svg>
     </div>
   )

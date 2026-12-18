@@ -16,7 +16,8 @@ conflicts` rebuilds the conflict data from Wikidata and Correlates of War (about
 minutes); `npm run crosswalk` rebuilds `public/borders/realms.json`, which says which
 Wikidata item each realm name is, so the detail panel never has to guess from the name;
 `npm run provinces` rebuilds `public/provinces.json` and `public/rulers.json`, the province
-shapes and who held each one in each snapshot year.
+shapes and who held each one in each snapshot year; `npm run relief` rebuilds
+`public/relief.png`, the shaded mountains under the realm colours (macOS: it uses `sips`).
 
 ## Credit and licence
 
@@ -24,8 +25,9 @@ The province shapes and their rulers come from [Chronas](https://chronas.org) an
 **CC BY-SA 4.0**. `public/provinces.json` and `public/rulers.json` are built from that data,
 so they carry the same licence: anyone redistributing them, changed or not, must credit
 Chronas and share them under CC BY-SA 4.0 too. The borders come from
-[Historical Basemaps](https://github.com/aourednik/historical-basemaps). The code is not
-covered by either.
+[Historical Basemaps](https://github.com/aourednik/historical-basemaps), and the shaded
+relief from [Natural Earth](https://www.naturalearthdata.com), which is public domain. The
+code is not covered by any of these.
 
 - [PLAN.md](PLAN.md) — what v1 is and how it works
 - [IDEAS.md](IDEAS.md) — what's parked for later
