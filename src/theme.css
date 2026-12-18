@@ -22,6 +22,10 @@
   --halo: #10151a;
 
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+
+  /* The detail panel's width. The year stamp steps aside by exactly this much, so the
+     two are set from one place rather than drifting apart. */
+  --panel-w: min(26rem, 90vw);
 }
 
 * { box-sizing: border-box; }
@@ -81,7 +85,7 @@ body {
 .panel {
   position: absolute;
   top: 0; right: 0; bottom: 0;
-  width: min(26rem, 90vw);
+  width: var(--panel-w);
   padding: 1.4rem 1.5rem 7rem;
   overflow-y: auto;
   background: var(--paper);
@@ -335,11 +339,26 @@ body {
   right: 1.4rem;
   margin: 0;
   pointer-events: none;
+  transition: right 240ms ease;
   font-size: 4.2rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: #ecdfc426;
   font-variant-numeric: tabular-nums;
+}
+
+/* An open panel covers the top-right corner the stamp sits in, so the year moves to the
+   left of it rather than disappearing under it. */
+.app.reading .stamp { right: calc(var(--panel-w) + 1.4rem); }
+
+/* On a phone the panel is nearly the whole width: there is nowhere to move to, and the
+   slider still names the year. */
+@media (max-width: 40rem) {
+  .app.reading .stamp { right: 1.4rem; opacity: 0; transition: opacity 240ms ease; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp { transition: none; }
 }
 
 /* A realm that was not there at the last survey rises into its colour, so you can see

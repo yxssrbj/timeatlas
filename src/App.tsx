@@ -232,7 +232,7 @@ export default function App() {
   }, [page, shown])
 
   return (
-    <div className="app">
+    <div className={battle || chosenWar || selected ? 'app reading' : 'app'}>
       <SearchBar
         index={names}
         year={year}
