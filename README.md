@@ -3,6 +3,8 @@
 An interactive historical world map — drag a year, the borders redraw, hover a country for a
 quick peek, click for the full story.
 
+![Dragging the map through the years, then replaying Napoleon's 1812 invasion of Russia](docs/demo.gif)
+
 ```bash
 npm install
 npm run dev
