@@ -253,8 +253,8 @@ body {
 
 /* A country at war carries a wash and a faint heat, as the documentary atlases do it. */
 .realm.at-war {
-  fill: url(#war);
-  fill-opacity: 0.8;
+  stroke: #e0574a;
+  stroke-width: 1.6;
   stroke-opacity: 0.9;
   filter: drop-shadow(0 0 10px #d4473c66);
 }
@@ -283,60 +283,6 @@ body {
 .wars li.on { background: var(--paper-deep); }
 .wars .span { color: var(--ink-soft); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
 .wars .more { margin: 0.3rem 0 0 0.25rem; font-size: 0.74rem; color: var(--ink-soft); font-style: italic; }
-
-/* --- the moving war ---------------------------------------------------
-   Dark, desaturated pigment: these sit on parchment, not on a screen. Six sides, far
-   enough apart in hue and in weight to tell apart, colour blindness included. */
-
-.theatre { pointer-events: none; }
-.theatre .side-0 path { fill: #d4473c; }
-.theatre .side-1 path { fill: #4d93b5; }
-.theatre .side-2 path { fill: #c9a44e; }
-.theatre .side-3 path { fill: #6fa860; }
-.theatre .side-4 path { fill: #a9609a; }
-.theatre .side-5 path { fill: #5c8f55; }
-
-.theatre .column path {
-  stroke: var(--halo);
-  stroke-width: 16;
-  paint-order: stroke;
-}
-
-/* The road, dotted as the campaign maps draw it, and crawling toward the fighting. */
-/* A march is drawn as the documentaries draw it: a soft haze under a solid arrow, with
-   light running along it and a head where the army is going. */
-.theatre .march path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.theatre .march .haze { opacity: 0.45; }
-.theatre .march .road { opacity: 0.5; }
-.theatre .march .dashes { stroke: #f6ecd4; opacity: 0.85; }
-.theatre .march .head { stroke: none; }
-.theatre .march.by-sea .road { opacity: 0.32; }
-.theatre .march.by-sea .dashes { opacity: 0.6; }
-
-.theatre .march.side-0 path { stroke: #d4473c; }
-.theatre .march.side-1 path { stroke: #4d93b5; }
-.theatre .march.side-2 path { stroke: #c9a44e; }
-.theatre .march.side-3 path { stroke: #6fa860; }
-.theatre .march.side-4 path { stroke: #a9609a; }
-.theatre .march.side-5 path { stroke: #5c8f55; }
-.theatre .march.side-0 .head { fill: #d4473c; }
-.theatre .march.side-1 .head { fill: #4d93b5; }
-.theatre .march.side-2 .head { fill: #c9a44e; }
-.theatre .march.side-3 .head { fill: #6fa860; }
-.theatre .march.side-4 .head { fill: #a9609a; }
-.theatre .march.side-5 .head { fill: #5c8f55; }
-.theatre .march .dashes { stroke: #f6ecd4; }
-
-.theatre .mark path { fill: var(--glyph); stroke: var(--halo); stroke-width: 18; paint-order: stroke; }
-.theatre .smoke { fill: #b6a992; }
-.theatre .strike-name {
-  fill: var(--glyph);
-  stroke: var(--halo);
-  paint-order: stroke;
-  text-anchor: middle;
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-}
 
 /* The year, set large and faint in the top corner of the map. */
 .stamp {
@@ -375,15 +321,6 @@ body {
   to { fill-opacity: 1; stroke-opacity: 0; }
 }
 .realm.grown { animation: rising 1.6s ease-out; }
-
-/* A city the march passes: a temple glyph and its name, as the campaign atlases do it. */
-.theatre .town path { fill: #d8b864; stroke: var(--halo); stroke-width: 20; paint-order: stroke; }
-.theatre .town text {
-  fill: var(--glyph);
-  stroke: var(--halo);
-  paint-order: stroke;
-  letter-spacing: 0.02em;
-}
 
 /* Belligerents in the war panel; the ones the map can draw are marked. */
 .sides { list-style: none; margin: 0 0 0.9rem; padding: 0; }
@@ -431,3 +368,47 @@ body {
 .overlay .faint { stroke: #0b0d10; stroke-width: 0.4; stroke-opacity: 0.4; }
 .overlay .crisp { stroke: #0b0d10; stroke-width: 1; stroke-opacity: 0.85; }
 .overlay .coast { stroke: #e9dcbf; stroke-width: 0.7; stroke-opacity: 0.55; }
+
+/* --- the war replay ---------------------------------------------------
+   One arrow per campaign, coloured by the attacker's place among the war's sides. */
+.replay { pointer-events: none; }
+.replay path.trail, .replay path.trail-edge, .replay path.trail-glow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.replay .trail-edge { stroke: var(--halo); stroke-opacity: 0.8; }
+.replay .trail-glow { stroke-opacity: 0.55; }
+.replay.side-0 { --arrow: #e0574a; }
+.replay.side-1 { --arrow: #5aa3c8; }
+.replay.side-2 { --arrow: #c9a44e; }
+.replay.side-3 { --arrow: #6fa860; }
+.replay.side-4 { --arrow: #a9609a; }
+.replay.side-5 { --arrow: #5c8f55; }
+.replay .trail, .replay .trail-glow, .replay .ring { stroke: var(--arrow); }
+.replay .tip { fill: var(--arrow); }
+.replay .tip { stroke: var(--halo); stroke-width: 2; paint-order: stroke; }
+.replay .ring { fill: none; }
+.replay .burst { fill: #f6d58a; }
+.replay .swords { fill: var(--glyph); stroke: var(--halo); stroke-width: 22; paint-order: stroke; }
+.replay .fight:not(.now) .swords { fill-opacity: 0.75; }
+.replay text { text-anchor: middle; fill: var(--glyph); stroke: var(--halo); paint-order: stroke; }
+.replay .fight-name { font-variant: small-caps; letter-spacing: 0.04em; font-weight: 600; }
+.replay .fight-date { font-style: italic; fill: #f1d79a; }
+.replay .leg.back .trail-glow { stroke-opacity: 0.25; }
+.replay .town path { fill: #d8b864; stroke: var(--halo); stroke-width: 20; paint-order: stroke; }
+.replay .town text { text-anchor: start; letter-spacing: 0.02em; }
+.panel .play {
+  margin: 0.8rem 0 0.2rem; padding: 0.4rem 0.8rem;
+  font: inherit; font-size: 0.85rem; color: var(--gold);
+  background: none; border: 1px solid var(--gold); cursor: pointer;
+}
+.panel .play:hover { background: #c9a44e1a; }
+.caption {
+  position: absolute; left: 50%; bottom: 7.6rem; transform: translateX(-50%);
+  display: flex; align-items: flex-end; gap: 1rem;
+  width: min(40rem, calc(100% - 3rem)); padding: 0.7rem 1rem;
+  background: #10151ae6; border: 1px solid var(--rule);
+  box-shadow: 0 2px 14px #00000040;
+}
+.caption p { flex: 1; margin: 0; font-size: 1rem; line-height: 1.45; min-height: 1.45em; }
+.caption button {
+  font: inherit; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--ink-soft); background: none; border: 1px solid var(--rule); padding: 0.2rem 0.6rem; cursor: pointer;
+}

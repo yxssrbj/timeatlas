@@ -13,7 +13,8 @@
     "conflicts": "node scripts/build-conflicts.mjs",
     "crosswalk": "node scripts/build-crosswalk.mjs",
     "provinces": "./scripts/fetch-provinces.sh",
-    "relief": "./scripts/fetch-relief.sh"
+    "relief": "./scripts/fetch-relief.sh",
+    "narration": "npm i --no-save --no-audit --no-fund kokoro-js && node scripts/build-narration.mjs"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

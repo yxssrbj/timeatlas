@@ -60,6 +60,9 @@ export default function App() {
   const [chosenWar, setChosenWar] = useState<War | null>(null)
   const [story, setStory] = useState<string | null | undefined>(undefined)
   const [warHover, setWarHover] = useState<War | null>(null)
+  // The chosen war being played aloud from its panel, and the line being read.
+  const [narrating, setNarrating] = useState(false)
+  const [caption, setCaption] = useState<string | null>(null)
   const [cities, setCities] = useState<City[]>([])
 
   useEffect(() => {
@@ -86,7 +89,7 @@ export default function App() {
   const warring = useMemo(() => warsIn(conflicts.wars, year), [conflicts, year])
 
   // Hovering a war previews who fought it; clicking one keeps that showing.
-  const litWar = warHover ?? chosenWar
+  const litWar = narrating ? chosenWar : (warHover ?? chosenWar)
 
   /** The battles Wikidata says belong to this war. Empty for most of them, so the panel
    *  says so rather than leaving the map looking broken. */
@@ -271,6 +274,7 @@ export default function App() {
         selected={selected}
         focus={focus}
         battles={fought}
+        allBattles={conflicts.battles}
         atWar={atWar}
         year={year}
         warId={litWar?.id}
@@ -302,6 +306,8 @@ export default function App() {
           setChosenWar(null)
           setSelected(realm)
         }}
+        narrate={narrating}
+        onCaption={setCaption}
         onGroundHover={(ground, at) =>
           setHover(ground ? { title: ground.province, note: `held by ${ground.ruler}`, ...at } : null)
         }
@@ -353,7 +359,22 @@ export default function App() {
         </aside>
       )}
 
-      {chosenWar && (
+      {narrating && (
+        <div className="caption">
+          <p>{caption ?? ' '}</p>
+          <button
+            onClick={() => {
+              window.speechSynthesis?.cancel()
+              setNarrating(false)
+              setCaption(null)
+            }}
+          >
+            Stop
+          </button>
+        </div>
+      )}
+
+      {chosenWar && !narrating && (
         <aside className="panel">
           <button className="close" onClick={() => setChosenWar(null)} aria-label="Close">
             ×
@@ -362,6 +383,23 @@ export default function App() {
           <p className="sub">
             {chosenWar.to ? `${chosenWar.from}–${chosenWar.to}` : `from ${chosenWar.from}`}
           </p>
+          {itsBattles.some((b) => b.day.length > 4) && (
+            <button
+              className="play"
+              onClick={() => {
+                const dated = itsBattles.filter((b) => b.day.length > 4)
+                // Bring the war into view: the map zooms to fit these points.
+                setFocus({
+                  type: 'Feature',
+                  properties: { NAME: '', SUBJECTO: '', wikipedia: '' },
+                  geometry: { type: 'MultiPoint', coordinates: dated.map((b) => [b.lon, b.lat]) },
+                })
+                setNarrating(true)
+              }}
+            >
+              ▶ Play the campaign
+            </button>
+          )}
           <div className="story">
             {story === undefined && <p className="note">Reading Wikipedia…</p>}
             {story === null && <p className="note">No article to read for this one.</p>}
@@ -380,15 +418,16 @@ export default function App() {
           ) : (
             <p className="note">No belligerents recorded for this war.</p>
           )}
-          {!itsBattles.length && (
+          {!itsBattles.some((b) => b.day.length > 4) && (
             <p className="note">
-              No battle in our data names this war, so nothing is marked where it was
-              fought. The figures still show who marched against whom.
+              No dated battle in our data names this war, so there is no campaign to play.
+              The countries that fought it are outlined on the map.
             </p>
           )}
           <p className="caveat">
-            The figures on the map are a stylised reading: the sources give who fought,
-            where and when, never the road an army took or how many walked it. {CREDITS}
+            The campaign is a stylised reading: the sources give who fought, where and when,
+            never the road an army took or who won. The narration is read from Wikipedia.{' '}
+            {CREDITS}
           </p>
           <p className="caveat">
             {chosenWar.source === 'wikidata' ? (
@@ -410,7 +449,7 @@ export default function App() {
         </aside>
       )}
 
-      {warring.length > 0 && (
+      {warring.length > 0 && !narrating && (
         <div className="wars" onMouseLeave={() => setWarHover(null)}>
           <h2>
             {warring.length === 1 ? 'One war underway' : `${warring.length} wars underway`} in {year}

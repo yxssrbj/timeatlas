@@ -17,7 +17,12 @@ minutes); `npm run crosswalk` rebuilds `public/borders/realms.json`, which says 
 Wikidata item each realm name is, so the detail panel never has to guess from the name;
 `npm run provinces` rebuilds `public/provinces.json` and `public/rulers.json`, the province
 shapes and who held each one in each snapshot year; `npm run relief` rebuilds
-`public/relief.png`, the shaded mountains under the realm colours (macOS: it uses `sips`).
+`public/relief.png`, the shaded mountains under the realm colours (macOS: it uses `sips`);
+the war replays are narrated by the Kokoro voice. In development the dev server speaks
+each line live (once: `npm i --no-save kokoro-js`; without it the browser's own voice reads).
+A deployed site has no server, so before deploying, `npm run narration` records the lines
+into `public/narration/` (macOS, about 20 seconds a war; `-- 100 Q179250` records the 100
+wars with the most battles plus any war ids named).
 
 ## Credit and licence
 
@@ -27,6 +32,8 @@ so they carry the same licence: anyone redistributing them, changed or not, must
 Chronas and share them under CC BY-SA 4.0 too. The borders come from
 [Historical Basemaps](https://github.com/aourednik/historical-basemaps), and the shaded
 relief from [Natural Earth](https://www.naturalearthdata.com), which is public domain. The
+war narration is Wikipedia's text (CC BY-SA 4.0), so `public/narration/` carries that
+licence too; it is read by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The
 code is not covered by any of these.
 
 - [PLAN.md](PLAN.md) — what v1 is and how it works

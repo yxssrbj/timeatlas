@@ -6,7 +6,7 @@ import type { Feature, Geometry } from 'geojson'
 import type { Realm, RealmFeatures } from './borders'
 import type { Battle } from './conflicts'
 import { SEAS } from './seas'
-import Theatre from './Theatre.tsx'
+import Replay from './Replay.tsx'
 import { buildScene, type Point } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { lookOf } from './look.ts'
@@ -39,6 +39,8 @@ type Props = {
   /** Set by the search box: the realm to bring into view. */
   focus: RealmFeature | null
   battles: Battle[]
+  /** Every battle in the data: a war's campaign runs across years, not just the one shown. */
+  allBattles: Battle[]
   /** Realms fighting the war under the pointer, and the year they're fighting in. */
   atWar: Set<string>
   year: number
@@ -59,6 +61,9 @@ type Props = {
   /** A province where the realm layer draws nothing: sea to Historical Basemaps, land to
    *  Chronas. Only fires while the province layer is on. */
   onGroundHover: (ground: Ground | null, at: { x: number; y: number }) => void
+  /** Play the lit war once, read aloud; and report the line being read, for its caption. */
+  narrate: boolean
+  onCaption: (text: string | null) => void
   onSelect: (realm: RealmFeature | null) => void
 }
 
@@ -67,6 +72,7 @@ export default function WorldMap({
   selected,
   focus,
   battles,
+  allBattles,
   atWar,
   year,
   warId,
@@ -77,6 +83,8 @@ export default function WorldMap({
   snapshot,
   onHover,
   onGroundHover,
+  narrate,
+  onCaption,
   onSelect,
   onBattleHover,
   onBattlePick,
@@ -147,13 +155,16 @@ export default function WorldMap({
       const at = geoCentroid(biggest) as Point
       return Number.isNaN(at[0]) ? [] : [{ name, at }]
     })
-    const atSea = (p: Point) => !features.features.some((f) => geoContains(f, p))
-    return buildScene(year, sides, battles, atSea, warId)
-  }, [features, path, atWar, year, battles, warId])
+    if (!warId) return null
+    const holds = (name: string, at: Point) =>
+      features.features.some((f) => f.properties.NAME === name && geoContains(f, at))
+    return buildScene(sides, allBattles, warId, holds)
+  }, [features, path, atWar, allBattles, warId])
 
   /** The capitals the march passes, named as the campaign atlases name them. */
   const towns = useMemo(
-    () => (scene ? citiesNear(cities, scene.routes.flatMap((r) => r.points), year) : []),
+    () =>
+      scene?.attacker ? citiesNear(cities, [scene.attacker.entry, ...scene.stops.map((b) => b.at)], year) : [],
     [scene, cities, year],
   )
 
@@ -227,7 +238,9 @@ export default function WorldMap({
     const [[x0, y0], [x1, y1]] = path.bounds(focus)
     const span = Math.max(x1 - x0, 1)
     const rise = Math.max(y1 - y0, 1)
-    const k = Math.max(1, Math.min(12, 0.55 * Math.min(width / span, height / rise)))
+    // A war's battles sit close together; zoomed to them alone you lose the country.
+    const most = focus.geometry?.type === 'MultiPoint' ? 3.5 : 12
+    const k = Math.max(1, Math.min(most, 0.55 * Math.min(width / span, height / rise)))
     select(svg).call(
       behaviour.transform,
       zoomIdentity
@@ -380,8 +393,17 @@ export default function WorldMap({
               })}
             </g>
 
-            {scene && projection && (
-              <Theatre scene={scene} towns={towns} projection={projection} size={type(20)} />
+            {scene && warId && projection && (
+              <Replay
+                key={`${warId}|${narrate}`}
+                scene={scene}
+                war={warId}
+                towns={towns}
+                projection={projection}
+                size={type(20)}
+                narrate={narrate}
+                onCaption={onCaption}
+              />
             )}
 
             <g className="labels">
@@ -402,12 +424,6 @@ export default function WorldMap({
           </g>
         )}
         <defs>
-          {/* A realm at war is striped, so it reads as at war over any hue, red ones too.
-              The stripes keep their width on screen through the zoom. */}
-          <pattern id="war" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform={`scale(${1 / k}) rotate(45)`}>
-            <rect width="7" height="7" fill="#8e302b" />
-            <rect width="3" height="7" fill="#c9473c" />
-          </pattern>
           <filter id="grain" x="0" y="0" width="100%" height="100%">
             <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
             <feColorMatrix values="0 0 0 0 0.93  0 0 0 0 0.87  0 0 0 0 0.75  0 0 0 0.09 0" />

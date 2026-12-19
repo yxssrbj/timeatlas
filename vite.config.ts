@@ -1,6 +1,7 @@
 import { defineConfig, type PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
+import { LIVE_VOICE, VOICE } from './src/narration.ts'
 
 /** Code hot-reloads on its own, but the map's data sits in public/, which Vite does not
  *  watch: rebuilding borders, conflicts or the realm crosswalk changed nothing on screen
@@ -22,4 +23,50 @@ const reloadOnData: PluginOption = {
   },
 }
 
-export default defineConfig({ plugins: [react(), reloadOnData] })
+/** The war replay's narrator, spoken live by Kokoro on this machine, so development needs
+ *  no recordings: GET /__voice?text=… answers with a WAV. A deployed site has no server and
+ *  plays the recordings from npm run narration instead. Dev only.
+ *  shortcut: kokoro-js is installed with npm i --no-save kokoro-js (~400 MB), so a plain
+ *  npm install drops it; without it the page falls back to the browser's voice. */
+const liveVoice: PluginOption = {
+  name: 'timeatlas-live-voice',
+  apply: 'serve',
+  configureServer(server) {
+    let tts: Promise<any> | undefined
+    // One line at a time, in the order asked, so the line wanted first is ready first.
+    let queue: Promise<unknown> = Promise.resolve()
+    const spoken = new Map<string, Promise<Buffer>>()
+    const say = (text: string) => {
+      let wav = spoken.get(text)
+      if (!wav) {
+        tts ??= import('kokoro-js').then(({ KokoroTTS }) =>
+          KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' }),
+        )
+        wav = (queue = queue.then(async () => {
+          const audio = await (await tts!).generate(text, { voice: VOICE })
+          return Buffer.from(audio.toWav())
+        })) as Promise<Buffer>
+        spoken.set(text, wav)
+        wav.catch(() => spoken.delete(text))
+      }
+      return wav
+    }
+    server.middlewares.use(LIVE_VOICE, (req, res) => {
+      const text = new URL(req.url ?? '', 'http://x').searchParams.get('text')?.slice(0, 2000)
+      if (!text) return void ((res.statusCode = 400), res.end())
+      say(text).then(
+        (wav) => {
+          res.setHeader('Content-Type', 'audio/wav')
+          res.end(wav)
+        },
+        (err) => {
+          server.config.logger.warn(`live voice unavailable (npm i --no-save kokoro-js): ${err.message ?? err}`)
+          res.statusCode = 503
+          res.end()
+        },
+      )
+    })
+  },
+}
+
+export default defineConfig({ plugins: [react(), reloadOnData, liveVoice] })
