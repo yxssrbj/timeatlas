@@ -136,13 +136,15 @@ const realmIds = (): Promise<Record<string, string>> =>
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({})))
 
-async function wikipediaPage(realm: Realm, year: number) {
+async function wikipediaPage(realm: Realm, year: number, article?: string) {
   const known = (await realmIds())[realm.NAME]
-  const direct = realm.wikipedia
-    ? titleFromUrl(realm.wikipedia)
-    : known
-      ? (await articleTitles([known])).get(known)
-      : undefined
+  const direct =
+    article ??
+    (realm.wikipedia
+      ? titleFromUrl(realm.wikipedia)
+      : known
+        ? (await articleTitles([known])).get(known)
+        : undefined)
   // Known, but with no article of its own: the id alone still carries rulers and events.
   if (known && !direct) return { title: realm.NAME, qid: known }
   const params = new URLSearchParams({
@@ -327,12 +329,13 @@ async function fetchEvents(qid: string, year: number): Promise<HistEvent[]> {
 const pages = new Map<string, Promise<Page>>()
 const details = new Map<string, Promise<unknown>>()
 
-export function loadPage(realm: Realm, year: number): Promise<Page> {
+/** `article` is the one to open when the place went by another name or ruler that year. */
+export function loadPage(realm: Realm, year: number, article?: string): Promise<Page> {
   // Keyed by year as well as name: whether a match can be the realm depends on the year.
-  const key = `${realm.NAME}|${year}`
+  const key = `${realm.NAME}|${year}|${article ?? ''}`
   let pending = pages.get(key)
   if (!pending) {
-    pending = wikipediaPage(realm, year).then((page) => page ?? { title: realm.NAME })
+    pending = wikipediaPage(realm, year, article).then((page) => page ?? { title: realm.NAME })
     pages.set(key, pending)
   }
   return pending
@@ -354,12 +357,13 @@ export async function loadSummary(qid: string): Promise<string | undefined> {
   return pending
 }
 
-/** Rulers and events are fetched apart so each shows the moment it lands. */
-export function loadRulers(qid: string, year: number): Promise<Ruler[]> {
-  const key = `rulers|${qid}|${year}`
+/** Rulers and events are fetched apart so each shows the moment it lands. Every ruler on
+ *  record comes back at once; rulersAt() picks the ones for a year. */
+export function loadRulers(qid: string): Promise<Ruler[]> {
+  const key = `rulers|${qid}`
   let pending = details.get(key) as Promise<Ruler[]> | undefined
   if (!pending) {
-    pending = fetchRulers(qid).then((all) => rulersAt(all, year))
+    pending = fetchRulers(qid)
     details.set(key, pending)
   }
   return pending

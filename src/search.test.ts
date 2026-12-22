@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bestRealmFor, matchRealms, nearestYear, yearSuggestion } from './search.ts'
+import { bestRealmFor, findable, keyAt, matchRealms, nearestYear, yearSuggestion } from './search.ts'
 
 const index = [
   { name: 'France', years: [1900, 1914, 1945] },
@@ -62,4 +62,29 @@ test('a name buried inside another word is not a match', () => {
   const withOman = [...index, { name: 'Oman', years: [1700] }]
   assert.equal(bestRealmFor('Ottoman Turkish', withOman), undefined)
   assert.equal(bestRealmFor('Ottoman cuisine', [{ name: 'Oman', years: [1700] }]), undefined)
+})
+
+test('places are found by every name they had, in the years they had it', () => {
+  const surveys = [1914, 1938, 1945, 1960]
+  const all = findable(
+    [
+      { name: 'Israel', years: [1945, 1960], reach: { 1945: [28_000], 1960: [21_000] } },
+      { name: 'Ghana', years: [1945, 1960], reach: { 1945: [238_000], 1960: [238_000] } },
+      { name: 'India', years: [1945, 1960], reach: { 1945: [3_100_000], 1960: [3_200_000] } },
+      { name: 'Pakistan', years: [1945, 1960], reach: { 1945: [870_000], 1960: [870_000] } },
+      { name: 'France', years: surveys },
+    ],
+    surveys,
+    1965,
+  )
+  const hit = (query: string, near: number) => matchRealms(all, query, near)[0]
+  assert.deepEqual([hit('israel', 1900).year, hit('israel', 1950).year], [1948, 1950])
+  assert.equal(hit('israel', 1900).note, 'on the map 1948–1965')
+  assert.deepEqual([hit('gold coast', 1960).name, hit('gold coast', 1960).year], ['Ghana', 1956])
+  // Two shapes under one name are one result, which picks the larger.
+  assert.equal(matchRealms(all, 'british raj', 1946).length, 1)
+  assert.equal(hit('british raj', 1946).name, 'India')
+  // Before the table starts, only the survey years count.
+  assert.deepEqual(all.find((e) => e.name === 'France')!.years.slice(0, 3), [1914, 1918, 1919])
+  assert.equal(keyAt(all.find((e) => e.name === 'France')!, 1914), 'France')
 })

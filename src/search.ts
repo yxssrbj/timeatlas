@@ -1,7 +1,10 @@
 import type { RealmName } from './borders'
+import { nearestSnapshot } from './borders.ts'
+import { FIRST, statusOf } from './status.ts'
 import { mentionsWord } from './text.ts'
 
 export type YearHit = { kind: 'year'; label: string; note: string; year: number }
+/** `name` is the map's own name for the shape, which can differ from the label. */
 export type RealmHit = { kind: 'realm'; label: string; note: string; year: number; name: string }
 export type PersonHit = { kind: 'person'; label: string; note: string; qid: string }
 export type Suggestion = YearHit | RealmHit | PersonHit
@@ -20,16 +23,47 @@ export function yearSuggestion(query: string, last: number): YearHit | undefined
   return { kind: 'year', label: String(year), note: 'go to this year', year }
 }
 
+/** A name to search by, the years it was in use, and the map's own name where it differs. */
+export type Findable = { name: string; years: number[]; keys?: Record<number, string> }
+
+/** The map's names only hold for its survey years. From 1918 on, each place is listed under
+ *  what it was called in every single year, so "Israel" starts in 1948 and "Gold Coast" ends. */
+export function findable(index: RealmName[], surveys: number[], last: number): Findable[] {
+  const found = new Map<string, Findable>()
+  const listed = (name: string) => {
+    if (!found.has(name)) found.set(name, { name, years: [], keys: {} })
+    return found.get(name)!
+  }
+  for (const entry of index)
+    for (const year of entry.years) if (year < FIRST) listed(entry.name).years.push(year)
+  for (let year = FIRST; year <= last; year++) {
+    const survey = nearestSnapshot(year, surveys)
+    const size = (e: RealmName) => e.reach?.[survey]?.[0] ?? 0
+    // The largest first, so it is the one a shared name points at.
+    const drawn = index.filter((e) => e.years.includes(survey)).sort((a, b) => size(b) - size(a))
+    for (const { name } of drawn) {
+      const { years, keys } = listed(statusOf({ NAME: name, SUBJECTO: name }, year).name)
+      if (years.at(-1) === year) continue
+      years.push(year)
+      keys![year] = name
+    }
+  }
+  return [...found.values()]
+}
+
+/** What the map calls the realm that went by this name in that year. */
+export const keyAt = (entry: Findable, year: number): string => entry.keys?.[year] ?? entry.name
+
 /** Exact name first, then names that start with the query, then any that contain it. */
 export function matchRealms(
-  index: RealmName[],
+  index: Findable[],
   query: string,
   near: number,
   limit = 6,
 ): RealmHit[] {
   const q = query.trim().toLowerCase()
   if (q.length < 2) return []
-  const scored: { entry: RealmName; score: number }[] = []
+  const scored: { entry: Findable; score: number }[] = []
   for (const entry of index) {
     const name = entry.name.toLowerCase()
     const score = name === q ? 0 : name.startsWith(q) ? 1 : name.includes(q) ? 2 : -1
@@ -44,12 +78,12 @@ export function matchRealms(
         entry.years.length > 1
           ? `on the map ${entry.years[0]}–${entry.years[entry.years.length - 1]}`
           : `on the map in ${entry.years[0]}`
-      return { kind: 'realm' as const, label: entry.name, note: span, year, name: entry.name }
+      return { kind: 'realm' as const, label: entry.name, note: span, year, name: keyAt(entry, year) }
     })
 }
 
 /** Match a Wikidata name ("Kingdom of France") to a realm the map actually draws. */
-export function bestRealmFor(label: string, index: RealmName[]): RealmName | undefined {
+export function bestRealmFor(label: string, index: Findable[]): Findable | undefined {
   const want = label.trim().toLowerCase()
   if (want.length < 3) return undefined
 
@@ -101,7 +135,7 @@ export async function searchEntities(query: string): Promise<PersonHit[]> {
 export type Placed = { name: string; year: number }
 
 /** Where and when to put someone on the map: the office they held, else their lifetime. */
-export async function placePerson(qid: string, index: RealmName[]): Promise<Placed | undefined> {
+export async function placePerson(qid: string, index: Findable[]): Promise<Placed | undefined> {
   const query = `
     SELECT ?jurLabel ?start ?end ?born ?died WHERE {
       { wd:${qid} p:P39 ?st . ?st ps:P39 ?pos . ?pos wdt:P1001 ?jur .
@@ -132,7 +166,8 @@ export async function placePerson(qid: string, index: RealmName[]): Promise<Plac
       // No term dates: their thirties are a fair guess at when they mattered.
       (year(row.born?.value) !== undefined ? year(row.born!.value)! + 35 : undefined) ??
       year(row.died?.value)
-    return { name: realm.name, year: nearestYear(realm.years, when ?? realm.years[0]) }
+    const at = nearestYear(realm.years, when ?? realm.years[0])
+    return { name: keyAt(realm, at), year: at }
   }
   return undefined
 }

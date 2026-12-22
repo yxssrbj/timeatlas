@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import mapshaper from 'mapshaper'
+import { statusOf } from '../src/status.ts'
 
 const BORDERS = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'borders')
 // Each survey redraws shared borders a little differently, leaving slivers along them that
@@ -17,7 +18,16 @@ const WIDE = 10 // km
 const GRID = 30_000 // the same rounding as the borders (fit-coast.mjs)
 
 const years = JSON.parse(readFileSync(join(BORDERS, 'index.json'), 'utf8'))
-const read = (y) => readFileSync(join(BORDERS, `${y}.json`), 'utf8')
+// By the names of that year: the 1945 map draws India, which was still the British Raj.
+const read = (y) => {
+  const topo = JSON.parse(readFileSync(join(BORDERS, `${y}.json`), 'utf8'))
+  for (const { properties: p } of Object.values(topo.objects)[0].geometries)
+    if (p?.NAME) {
+      p.KEY = p.NAME
+      p.NAME = statusOf({ NAME: p.NAME, SUBJECTO: p.SUBJECTO || p.NAME }, y).name
+    }
+  return JSON.stringify(topo)
+}
 const empty = { type: 'Topology', objects: { gains: { type: 'GeometryCollection', geometries: [] } }, arcs: [] }
 
 mkdirSync(join(BORDERS, 'gains'), { recursive: true })
@@ -28,11 +38,12 @@ for (const [k, year] of years.entries()) {
   if (k === 0) continue
   // Lay this survey over the one before: every patch then knows who holds it now (NAME)
   // and who held it then (WAS), and a gain is a patch whose holder changed.
+  // A country that only changed its name (Burma, Myanmar) keeps the map's own name, KEY.
   const out = await mapshaper.applyCommands(
-    `-i was.json name=was -dissolve NAME -rename-fields WAS=NAME ` +
-      `-i now.json name=now -dissolve NAME ` +
+    `-i was.json name=was -dissolve NAME,KEY -rename-fields WAS=NAME,WASKEY=KEY ` +
+      `-i now.json name=now -dissolve NAME,KEY ` +
       `-union target=was,now name=gains ` +
-      `-filter '!!NAME && NAME !== WAS' -explode ` +
+      `-filter '!!NAME && NAME !== WAS && KEY !== WASKEY' -explode ` +
       `-filter '2 * this.area / this.perimeter / 1e3 > ${WIDE}' ` +
       `-dissolve NAME -each 'km2 = Math.round(this.area / 1e6)' ` +
       `-o gains.json format=topojson quantization=${GRID}`,

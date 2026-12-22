@@ -1,11 +1,13 @@
 // Builds public/borders/names.json: every realm name, the snapshot years it appears in, so
 // the search box can look across all of time without loading every snapshot, and its reach
-// in each: [home km², km² with the realms that answer to it, how many answer to it].
+// in each: [home km², km² with the realms that answer to it, how many answer to it]. From
+// 1918 on it is [home km²] and the map's ruler, and the app adds up the rest year by year.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import mapshaper from 'mapshaper'
 import { feature } from 'topojson-client'
+import { FIRST } from '../src/status.ts'
 
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'borders')
 const years = JSON.parse(readFileSync(join(out, 'index.json'), 'utf8'))
@@ -47,7 +49,7 @@ for (const year of years) {
   const nameOf = (f) => f.properties.NAME || f.properties.SUBJECTO
   for (const f of features) {
     if (!nameOf(f)) continue
-    if (!seen.has(nameOf(f))) seen.set(nameOf(f), { years: new Set(), reach: {} })
+    if (!seen.has(nameOf(f))) seen.set(nameOf(f), { years: new Set(), reach: {}, under: {} })
     seen.get(nameOf(f)).years.add(year)
   }
 
@@ -55,6 +57,15 @@ for (const year of years) {
   const drawn = Map.groupBy(features.filter((f) => f.geometry && nameOf(f)?.trim()), nameOf)
   const home = new Map()
   for (const [name, shapes] of drawn) home.set(name, await km2(shapes))
+
+  if (year >= FIRST) {
+    for (const [name, own] of home) {
+      seen.get(name).reach[year] = [own]
+      const lord = drawn.get(name)[0].properties.SUBJECTO?.trim()
+      if (lord && lord !== name) seen.get(name).under[year] = lord
+    }
+    continue
+  }
 
   const overlord = (label) => {
     const names = (SAME.find((group) => group.includes(label)) ?? [label]).filter((n) => home.has(n))
@@ -79,7 +90,12 @@ for (const year of years) {
 }
 
 const names = [...seen]
-  .map(([name, { years, reach }]) => ({ name, years: [...years].sort((a, b) => a - b), reach }))
+  .map(([name, { years, reach, under }]) => ({
+    name,
+    years: [...years].sort((a, b) => a - b),
+    reach,
+    ...(Object.keys(under).length && { under }),
+  }))
   .sort((a, b) => a.name.localeCompare(b.name))
 
 // Self-check against sizes that are well known: France's empire was about 11 million km² in

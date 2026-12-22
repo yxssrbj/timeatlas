@@ -14,11 +14,14 @@ export type Realm = {
 export type RealmFeatures = FeatureCollection<Geometry, Realm>
 
 /** One realm, the snapshot years it appears in, and by year its [home km², km² with the
- *  realms that answer to it, how many answer to it] (see scripts/build-names.mjs). */
+ *  realms that answer to it, how many answer to it] (see scripts/build-names.mjs). From 1918
+ *  on only the home land is stored: who answered to whom changes between surveys, so it is
+ *  added up for the chosen year (see status.ts), from the map's own ruler in `under`. */
 export type RealmName = {
   name: string
   years: number[]
-  reach?: Record<number, [home: number, whole: number, subjects: number]>
+  reach?: Record<number, [home: number, whole?: number, subjects?: number]>
+  under?: Record<number, string>
 }
 
 let names: Promise<RealmName[]> | undefined

@@ -111,7 +111,13 @@ test('the label follows the chosen year, not the survey', () => {
   // No entry: the map's own words stand, with the ruler by its name of that year.
   const somaliland = { NAME: 'British Somaliland', SUBJECTO: 'United Kingdom of Great Britain and Ireland' }
   assert.deepEqual(statusOf(somaliland, 1930).under, ['United Kingdom'])
-  assert.deepEqual(statusOf({ NAME: 'France', SUBJECTO: 'France' }, 1930), { name: 'France', under: [], how: 'under' })
+  assert.deepEqual(statusOf({ NAME: 'France', SUBJECTO: 'France' }, 1930), {
+    name: 'France', under: [], how: 'under', page: undefined, note: undefined,
+  })
+  // The survey calls one ruler by two names, which doesn't make it its own subject.
+  assert.deepEqual(statusOf({ NAME: 'United States', SUBJECTO: 'USA' }, 1950).under, [])
+  // A new name opens its own article, not the one matched to the map's old name.
+  assert.equal(statusOf({ NAME: 'Nyasaland', SUBJECTO: 'Nyasaland' }, 1970).page, 'Malawi')
   // Before 1918 the table has nothing to say.
   assert.equal(statusOf({ NAME: 'Congo', SUBJECTO: 'Congo' }, 1600).name, 'Congo')
 })

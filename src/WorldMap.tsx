@@ -11,6 +11,7 @@ import { campaign } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, ERAS, fillOf, type Look } from './look.ts'
+import { statusOf } from './status.ts'
 import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
@@ -141,19 +142,26 @@ export default function WorldMap({
     }
   }, [path, look])
 
-  /** One label per realm, placed on its largest piece. */
-  const realmLabels = useMemo(() => {
+  /** Where each shape's label would go: measured once per survey, not on every year. */
+  const spots = useMemo(() => {
     if (!path || !features) return []
-    const biggest = new Map<string, { name: string; x: number; y: number; room: number }>()
-    for (const realm of features.features) {
+    return features.features.flatMap((realm) => {
       const room = path.area(realm)
       const [x, y] = path.centroid(realm)
-      if (!room || Number.isNaN(x)) continue
-      const seen = biggest.get(realm.properties.NAME)
-      if (!seen || room > seen.room) biggest.set(realm.properties.NAME, { name: realm.properties.NAME, x, y, room })
+      return !room || Number.isNaN(x) ? [] : [{ realm: realm.properties, x, y, room }]
+    })
+  }, [path, features])
+
+  /** One label per realm, placed on its largest piece, with its name in the chosen year. */
+  const realmLabels = useMemo(() => {
+    const biggest = new Map<string, { name: string; x: number; y: number; room: number }>()
+    for (const { realm, x, y, room } of spots) {
+      const { name } = statusOf(realm, year)
+      const seen = biggest.get(name)
+      if (!seen || room > seen.room) biggest.set(name, { name, x, y, room })
     }
     return [...biggest.values()]
-  }, [path, features])
+  }, [spots, year])
 
   const seaLabels = useMemo(() => {
     if (!projection) return []

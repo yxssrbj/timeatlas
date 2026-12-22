@@ -31,7 +31,8 @@ import {
 import { km2, reachOf } from './reach.ts'
 import type { Breakthrough } from './breakthroughs.ts'
 import { eraOf, fillOf, lookOf } from './look.ts'
-import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
+import { bestRealmFor, findable, keyAt, nearestYear, placePerson, type Suggestion } from './search'
+import { statusOf, type Status } from './status.ts'
 import { CREDITS } from './figures.ts'
 import { loadCities, type City } from './cities.ts'
 import { campaign } from './theatre.ts'
@@ -40,6 +41,7 @@ import {
   loadPage,
   loadRulers,
   loadSummary,
+  rulersAt,
   type HistEvent,
   type Page,
   type Ruler,
@@ -54,6 +56,9 @@ const Rank = ({ place, of, among }: { place: number; of: number; among: string }
     no. {place} of {of} {among}
   </span>
 )
+
+const listed = (names: string[]) => new Intl.ListFormat('en').format(names)
+const rulerLine = ({ under, how }: Status) => (under.length ? `${how} ${listed(under)}` : undefined)
 
 /** Something for the map to zoom to: the area these battles cover. */
 const around = (battles: Battle[]): RealmFeature => ({
@@ -191,7 +196,7 @@ export default function App() {
   // A searched-for realm can only be selected once its own snapshot has arrived —
   // until then `loaded` still holds the year we came from.
   useEffect(() => {
-    if (!loaded || !wanted || loaded.year !== wanted.year) return
+    if (!loaded || !wanted || loaded.year !== nearestSnapshot(wanted.year, snapshots)) return
     const match = biggestNamed(loaded.features, wanted.name)
     if (match) {
       setBattle(null)
@@ -201,7 +206,12 @@ export default function App() {
       setFocus(match)
     }
     setWanted(null)
-  }, [loaded, wanted])
+  }, [loaded, wanted, snapshots])
+
+  const index = useMemo(
+    () => (names.length && snapshots.length ? findable(names, snapshots, LAST) : []),
+    [names, snapshots],
+  )
 
   const pick = async (hit: Suggestion) => {
     setMissed(null)
@@ -212,16 +222,16 @@ export default function App() {
       return
     }
     // The pick may itself be a place the map draws, in which case there's nothing to ask.
-    const itself = bestRealmFor(hit.label, names)
+    const itself = bestRealmFor(hit.label, index)
     if (itself) {
       const when = nearestYear(itself.years, year)
       setYear(when)
-      setWanted({ name: itself.name, year: when })
+      setWanted({ name: keyAt(itself, when), year: when })
       return
     }
     setLooking(true)
     try {
-      const placed = await placePerson(hit.qid, names)
+      const placed = await placePerson(hit.qid, index)
       if (!placed) {
         setMissed(`Nothing on the map ties ${hit.label} to a place and a year.`)
         return
@@ -250,10 +260,11 @@ export default function App() {
   const reach = useMemo(
     () =>
       selected && shown !== null
-        ? reachOf(names, selected.properties.NAME, shown, snapshots)
+        ? reachOf(names, selected.properties.NAME, shown, snapshots, year)
         : undefined,
-    [names, selected, shown, snapshots],
+    [names, selected, shown, snapshots, year],
   )
+  const status = selected && statusOf(selected.properties, year)
 
   useEffect(() => {
     if (shown === null) return
@@ -277,16 +288,16 @@ export default function App() {
     // waits for the snapshot year and runs again when it changes.
     if (!selected || shown === null) return
     let current = true
-    loadPage(selected.properties, shown)
+    loadPage(selected.properties, shown, status?.page)
       .then((p) => current && setPage(p))
       .catch(() => current && setFailed(true))
     return () => {
       current = false
     }
-  }, [selected, shown])
+  }, [selected, shown, status?.page])
 
-  // Rulers and events are keyed on the snapshot year, not the slider, so dragging
-  // doesn't fire a query a tick. These queries are slow, so they fill in behind the page.
+  // Events are keyed on the snapshot year, not the slider, so dragging doesn't fire a query
+  // a tick; rulers come back for all years at once. These queries are slow, so they fill in behind the page.
   useEffect(() => {
     setRulers(null)
     setEvents(null)
@@ -300,7 +311,7 @@ export default function App() {
       .catch(() => current && setEvents([]))
       .finally(() => {
         if (!current) return
-        loadRulers(qid, shown)
+        loadRulers(qid)
           .then((r) => current && setRulers(r))
           .catch(() => current && setRulers([]))
       })
@@ -308,6 +319,8 @@ export default function App() {
       current = false
     }
   }, [page, shown])
+
+  const inOffice = useMemo(() => rulersAt(rulers ?? [], year), [rulers, year])
 
   // The province layer is heavier than the rest of the map put together, so nothing is
   // fetched until someone asks to see it.
@@ -333,7 +346,7 @@ export default function App() {
   return (
     <div className={battle || chosenWar || selected || found ? 'app reading' : 'app'}>
       <SearchBar
-        index={names}
+        index={index}
         year={year}
         lastYear={LAST}
         busy={looking}
@@ -363,15 +376,13 @@ export default function App() {
           setHover(
             realm
               ? {
-                  title: realm.properties.NAME,
+                  title: statusOf(realm.properties, year).name,
                   // With provinces on, the card says who held this exact ground, which can
                   // differ from the realm drawn there — that difference is the point. When
                   // both sources agree, saying so twice reads like a mistake.
                   note: ruler && ruler !== realm.properties.NAME
-                    ? `held by ${ruler}`
-                    : realm.properties.SUBJECTO !== realm.properties.NAME
-                      ? `under ${realm.properties.SUBJECTO}`
-                      : undefined,
+                    ? `held by ${ruler}${shown === year ? '' : ` in ${shown}`}`
+                    : rulerLine(statusOf(realm.properties, year)),
                   ...at,
                 }
               : null,
@@ -398,7 +409,7 @@ export default function App() {
         narrate={narrating}
         onCaption={setCaption}
         onGroundHover={(ground, at) =>
-          setHover(ground ? { title: ground.province, note: `held by ${ground.ruler}`, ...at } : null)
+          setHover(ground ? { title: ground.province, note: `held by ${ground.ruler}${shown === year ? '' : ` in ${shown}`}`, ...at } : null)
         }
         onBattleHover={(hit, at) =>
           setHover(
@@ -660,7 +671,7 @@ export default function App() {
         </div>
       )}
 
-      {selected && (
+      {selected && status && (
         <aside
           className="panel"
           style={
@@ -673,18 +684,25 @@ export default function App() {
             ×
           </button>
           <header>
-            <h1>{selected.properties.NAME}</h1>
-            <p className="sub">as it stood in {shown}</p>
-            {selected.properties.SUBJECTO !== selected.properties.NAME && (
+            <h1>{status.name}</h1>
+            <p className="sub">
+              {year}
+              {shown !== year && `, on borders surveyed in ${shown}`}
+            </p>
+            {status.under.length > 0 && (
               <p className="sub">
-                answered to <strong>{selected.properties.SUBJECTO}</strong>
+                {status.how} <strong>{listed(status.under)}</strong>
               </p>
             )}
           </header>
+          {status.note && <p className="note">{status.note}</p>}
+          {year >= 1939 && year <= 1945 && (
+            <p className="note">Most wartime occupations of 1939 to 1945 aren’t shown.</p>
+          )}
 
           {reach && (
             <>
-              <h2>Reach</h2>
+              <h2>Reach in {year}</h2>
               <dl className="reach">
                 <dt>Home land</dt>
                 <dd>
@@ -695,7 +713,7 @@ export default function App() {
                   <>
                     <dt>
                       With the {reach.empire.subjects}{' '}
-                      {reach.empire.subjects === 1 ? 'realm that answers' : 'realms that answer'} to it
+                      {reach.empire.subjects === 1 ? 'realm' : 'realms'} it ruled, protected or occupied
                     </dt>
                     <dd>
                       <strong>{km2(reach.empire.whole)}</strong>
@@ -722,7 +740,7 @@ export default function App() {
                 )}
               </dl>
               <p className="caveat">
-                Measured from the borders on this map.
+                Measured from the borders surveyed in {shown}.
                 {reach.empire &&
                   ' They don’t mark every colony as one, so the total with subjects can run low.'}
               </p>
@@ -740,11 +758,11 @@ export default function App() {
 
               {page.qid && !events && <p className="note">Reading Wikidata…</p>}
 
-              {rulers && rulers.length > 0 && (
+              {inOffice.length > 0 && (
                 <>
                   <h2>Who ruled</h2>
                   <ul className="figures">
-                    {rulers.map((ruler) => (
+                    {inOffice.map((ruler) => (
                       <li key={ruler.name}>
                         {ruler.image ? (
                           <img src={`${ruler.image}?width=140`} alt="" />
@@ -769,7 +787,7 @@ export default function App() {
 
               {events && events.length > 0 && (
                 <>
-                  <h2>Around then</h2>
+                  <h2>Around {shown}</h2>
                   <ul className="events">
                     {events.map((event) => (
                       <li key={event.source}>
@@ -786,7 +804,7 @@ export default function App() {
                 </>
               )}
 
-              {rulers && events && !rulers.length && !events.length && (
+              {rulers && events && !inOffice.length && !events.length && (
                 <p className="note">Wikidata has no rulers or events recorded for this year.</p>
               )}
 

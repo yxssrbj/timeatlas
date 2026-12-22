@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { km2, reachOf } from './reach.ts'
 import type { RealmName } from './borders'
 
@@ -47,4 +48,20 @@ test('areas read as round figures', () => {
   assert.equal(km2(531_386), '530,000 km²')
   assert.equal(km2(364), '360 km²')
   assert.equal(km2(999_999), '1,000,000 km²')
+})
+
+test('from 1918 on, an empire holds what it held in the chosen year', () => {
+  const all: RealmName[] = JSON.parse(readFileSync(new URL('../public/borders/names.json', import.meta.url), 'utf8'))
+  const years: number[] = JSON.parse(readFileSync(new URL('../public/borders/index.json', import.meta.url), 'utf8'))
+  const at = (name: string, survey: number, year: number) => reachOf(all, name, survey, years, year)!
+  const britain = [1946, 1949, 1962, 1977].map((y) => at('United Kingdom', y < 1953 ? 1945 : 1960, y).empire!.whole)
+  assert.ok(britain[0] - britain[1] > 4.5e6, 'India, Pakistan, Burma and Ceylon left in 1947 and 1948')
+  assert.deepEqual([...britain].sort((a, b) => b - a), britain)
+  // India, Pakistan and Bangladesh are one British Raj until 1947.
+  assert.ok(at('Pakistan', 1945, 1946).home > 4e6)
+  assert.ok(at('Pakistan', 1945, 1950).home < 1e6)
+  // A country that doesn't rule itself still counts as one of its ruler's.
+  assert.equal(at('Israel', 1945, 1946).empire, undefined)
+  // Iceland shared Denmark's king but was a state of its own.
+  assert.equal(at('Denmark', 1930, 1930).empire, undefined)
 })

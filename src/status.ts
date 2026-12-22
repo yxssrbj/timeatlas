@@ -7,7 +7,8 @@ export type Status = {
   under: string[]
   /** "under" unless another word is truer: "occupied by", "in union with". */
   how: string
-  /** The Wikipedia article this rests on, which the panel opens. */
+  /** The Wikipedia article this rests on, which the panel opens. Missing when the map's own
+   *  name stands: that one is already matched to its article. */
   page?: string
   /** What the label alone would hide: a disputed date, two states in one shape. */
   note?: string
@@ -81,7 +82,10 @@ const angola = colony(1975, 'Angola', 'Portugal', 'Portuguese Angola')
 const mozambique = colony(1975, 'Mozambique', 'Portugal', 'Portuguese Mozambique')
 const guineaBissau = colony(1974, 'Portuguese Guinea', 'Portugal', 'Portuguese Guinea', 'Guinea-Bissau')
 const cameroon = colony(1960, 'French Cameroon', 'France', 'French Cameroon', 'Cameroon')
-const middleCongo = colony(1960, 'Middle Congo', 'France', 'French Equatorial Africa', 'Congo')
+const middleCongo: Period[] = [
+  { to: 1960, name: 'Middle Congo', under: 'France', page: 'French Equatorial Africa' },
+  { name: 'Congo', page: 'Republic of the Congo' },
+]
 const djibouti: Period[] = [
   { to: 1967, name: 'French Somaliland', under: 'France', page: 'French Somaliland' },
   { to: 1977, name: 'Afars and Issas', under: 'France', page: 'French Territory of the Afars and the Issas' },
@@ -249,7 +253,7 @@ export const STATUS: Record<string, Period[]> = {
   Sudan: colony(1956, 'Anglo-Egyptian Sudan', [UK, 'Egypt'], 'Anglo-Egyptian Sudan', 'Sudan'),
   Swaziland: [
     { to: 1968, name: 'Swaziland', under: UK, page: 'History of Eswatini' },
-    { to: 2018, name: 'Swaziland' },
+    { to: 2018, name: 'Swaziland', page: 'Eswatini' },
     { name: 'Eswatini', page: 'Eswatini' },
   ],
   'Tanzania, United Republic of': [
@@ -260,6 +264,7 @@ export const STATUS: Record<string, Period[]> = {
   Togo: colony(1960, 'French Togoland', 'France', 'French Togoland', 'Togo'),
   'Tripolitana (UK Lybia)': libya('Tripolitania', UK, 'British Military Administration (Libya)'),
   Tunisia: colony(1956, 'Tunisia', 'France', 'French protectorate of Tunisia'),
+  'Union of South Africa': surveyed('South Africa', 'Union of South Africa'),
   Uganda: colony(1962, 'Uganda', UK, 'Protectorate of Uganda'),
   Zaire: congo,
   'Zaire (Belgium)': congo,
@@ -339,7 +344,7 @@ export const STATUS: Record<string, Period[]> = {
   Brunei: colony(1984, 'Brunei', UK, 'Brunei'),
   Burma: [
     { to: 1948, name: 'Burma', under: UK, page: 'British rule in Burma' },
-    { to: 1989, name: 'Burma' },
+    { to: 1989, name: 'Burma', page: 'Myanmar' },
     { name: 'Myanmar' },
   ],
   Cambodia: colony(1953, 'Cambodia', 'France', 'French protectorate of Cambodia'),
@@ -385,6 +390,7 @@ export const STATUS: Record<string, Period[]> = {
   Manchuria: [
     { to: 1932, name: 'Manchuria', under: 'Republic of China', page: 'Manchuria' },
     { to: 1945, name: 'Manchukuo', under: 'Empire of Japan', page: 'Manchukuo' },
+    { to: 1949, name: 'Manchuria', under: 'Republic of China', page: 'Northeast China' },
     { name: 'Manchuria', under: 'China', page: 'Northeast China' },
   ],
   Mongolia: [
@@ -561,9 +567,10 @@ export function statusOf({ NAME, SUBJECTO }: Pick<Realm, 'NAME' | 'SUBJECTO'>, y
   const period = periodOf(NAME, year)
   if (period) {
     const { name, under = [], how = 'under', page, note } = period
-    return { name, under: [under].flat(), how, page, note }
+    // A new name can't use the article matched to the old one.
+    return { name, under: [under].flat(), how, page: page ?? (name === NAME ? undefined : name), note }
   }
   // The map's own ruler, by the name that ruler had this year.
-  const under = SUBJECTO === NAME ? [] : [periodOf(SUBJECTO, year)?.name ?? SUBJECTO]
-  return { name: NAME, under, how: 'under' }
+  const ruler = periodOf(SUBJECTO, year)?.name ?? SUBJECTO
+  return { name: NAME, under: ruler === NAME ? [] : [ruler], how: 'under', page: undefined, note: undefined }
 }

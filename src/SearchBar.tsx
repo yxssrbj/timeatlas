@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { RealmName } from './borders'
-import { matchRealms, searchEntities, yearSuggestion, type Suggestion } from './search'
+import { matchRealms, searchEntities, yearSuggestion, type Findable, type Suggestion } from './search'
 
 type Props = {
-  index: RealmName[]
+  index: Findable[]
   year: number
   lastYear: number
   busy: boolean
