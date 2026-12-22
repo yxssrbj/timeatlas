@@ -29,6 +29,10 @@ const box = (w, s, e, n) => ({ box: [w, s, e, n] })
  *  several shapes of one name, `under` (its ruler) or `over` (a point in it) picks one. */
 const CORRECTIONS = {
   1920: [
+    { set: 'Yemen', over: [49, 14.9], NAME: 'Yemen (UK)', SUBJECTO: UK, source: wiki('Aden_Protectorate') },
+    { carve: 'Hejaz', shape: survey(1945, 'Yemen'), to: 'Yemen', source: wiki('Kingdom_of_Yemen') },
+    { carve: 'United Kingdom of Great Britain and Ireland', shape: survey(1938, 'Ireland'), to: 'Ireland', source: wiki('Irish_Free_State') },
+    northernIreland('United Kingdom of Great Britain and Ireland'),
     { carve: 'Poland', shape: survey(1930, 'East Prussia'), to: 'East Prussia', source: wiki('East_Prussia') },
     { set: 'East Prussia', SUBJECTO: 'Germany', source: wiki('East_Prussia') },
     { carve: 'Italy', shape: box(32, 34.4, 34.7, 35.8), to: 'Cyprus', SUBJECTO: UK, source: wiki('British_Cyprus') },
@@ -37,6 +41,10 @@ const CORRECTIONS = {
     { set: 'Mesopotamia (GB)', NAME: 'Iraq', SUBJECTO: 'Iraq', source: wiki('Mandatory_Iraq') },
   ],
   1930: [
+    { set: 'Yemen', over: [49, 14.9], NAME: 'Yemen (UK)', SUBJECTO: UK, source: wiki('Aden_Protectorate') },
+    { carve: 'Hejaz', shape: survey(1945, 'Yemen'), to: 'Yemen', source: wiki('Kingdom_of_Yemen') },
+    { carve: 'United Kingdom of Great Britain and Ireland', shape: survey(1938, 'Ireland'), to: 'Ireland', source: wiki('Irish_Free_State') },
+    northernIreland('United Kingdom of Great Britain and Ireland'),
     { set: 'East Prussia', SUBJECTO: 'Germany', source: wiki('East_Prussia') },
     { set: 'White Russia', NAME: 'USSR', SUBJECTO: 'USSR', source: wiki('Soviet_Union') },
     { carve: 'Republic of Turkey', shape: box(32, 34.4, 34.7, 35.8), to: 'Cyprus', SUBJECTO: UK, source: wiki('British_Cyprus') },
@@ -45,6 +53,7 @@ const CORRECTIONS = {
     { set: 'Mesopotamia (GB)', NAME: 'Iraq', SUBJECTO: 'Iraq', source: wiki('Mandatory_Iraq') },
   ],
   1938: [
+    northernIreland(UK),
     ...["Emirate of Bin Shal'an", 'Hejaz', 'Hail'].map((drop) => ({ drop, into: 'Saudi Arabia', source: wiki('Unification_of_Saudi_Arabia') })),
     { drop: '', over: [42, 30], into: 'Saudi Arabia', source: wiki('Unification_of_Saudi_Arabia') },
     { drop: 'Israel', into: 'Mandatory Palestine (GB)', source: wiki('Mandatory_Palestine') },
@@ -63,18 +72,21 @@ const CORRECTIONS = {
     { set: 'Mesopotamia (GB)', NAME: 'Iraq', SUBJECTO: 'Iraq', source: wiki('Kingdom_of_Iraq') },
   ],
   1945: [
+    northernIreland(UK),
     { carve: 'Turkey', shape: box(32, 34.4, 34.7, 35.8), to: 'Cyprus', SUBJECTO: UK, source: wiki('British_Cyprus') },
     { set: 'Guyana', SUBJECTO: UK, source: wiki('British_Guiana') },
     { set: 'Egypt', SUBJECTO: 'Egypt', source: wiki('Kingdom_of_Egypt') },
     ...palestine(),
   ],
-  1960: palestine(),
+  1960: [northernIreland(UK), ...palestine()],
   1994: [
+    northernIreland(UK),
     { drop: '', over: [121, 23.8], into: 'Taiwan', source: wiki('Taiwan') }, // two outlines of one island
     { set: '', over: [7.6, 46.8], NAME: 'Switzerland', SUBJECTO: 'Switzerland', source: wiki('Switzerland') },
     ...palestine(),
   ],
   2012: [
+    northernIreland(UK),
     { set: '', over: [7.6, 46.8], NAME: 'Switzerland', SUBJECTO: 'Switzerland', source: wiki('Switzerland') },
     { carve: 'Japan', shape: box(141.5, 45.85, 145, 51), to: 'Russia', source: wiki('Sakhalin') },
     { carve: 'Netherlands Antilles', shape: box(-71, 12, -69.6, 13), to: 'Aruba', SUBJECTO: 'Netherlands', source: wiki('Aruba') },
@@ -82,6 +94,10 @@ const CORRECTIONS = {
     { set: 'Netherlands Antilles', NAME: 'Curaçao', SUBJECTO: 'Netherlands', source: wiki('Curaçao') },
     ...palestine(),
   ],
+}
+
+function northernIreland(to) {
+  return { carve: 'Ireland', shape: unit('N. Ireland'), to, source: wiki('Northern_Ireland') }
 }
 
 function palestine() {
@@ -101,8 +117,8 @@ const read = (year) => {
   return feature(topo, Object.values(topo.objects)[0]).features
 }
 // Read before anything is corrected, so the order of the years doesn't matter.
-const lent = new Map([1930, 1945].map((year) => [year, read(year)]))
-const units = await run(`-i ${unitsShp} -filter '["West Bank","Gaza"].includes(NAME)' -filter-fields NAME`, {})
+const lent = new Map([1930, 1938, 1945].map((year) => [year, read(year)]))
+const units = await run(`-i ${unitsShp} -filter '["West Bank","Gaza","N. Ireland"].includes(NAME)' -filter-fields NAME`, {})
 
 const outline = (shape) => {
   if (shape.box) {
