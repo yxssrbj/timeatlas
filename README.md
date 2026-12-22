@@ -14,8 +14,9 @@ The border snapshots in `public/borders/` and the battles and wars in
 `public/conflicts.json` are committed, so a clone runs straight away. `npm run borders`
 re-downloads and re-simplifies the borders from
 [Historical Basemaps](https://github.com/aourednik/historical-basemaps); `npm run
-conflicts` rebuilds the conflict data from Wikidata and Correlates of War (about ten
-minutes); `npm run crosswalk` rebuilds `public/borders/realms.json`, which says which
+conflicts` rebuilds the conflict data from Wikidata and Correlates of War (about twenty
+minutes), then `public/battle-facts.json`, who fought each battle, who won and what it cost,
+read from the fact box of its Wikipedia article; `npm run crosswalk` rebuilds `public/borders/realms.json`, which says which
 Wikidata item each realm name is, so the detail panel never has to guess from the name;
 `npm run provinces` rebuilds `public/provinces.json` and `public/rulers.json`, the province
 shapes and who held each one in each snapshot year; `npm run relief` rebuilds
@@ -40,7 +41,7 @@ Chronas and share them under CC BY-SA 4.0 too. The borders come from
 [Historical Basemaps](https://github.com/aourednik/historical-basemaps), and the coastline and shaded
 relief from [Natural Earth](https://www.naturalearthdata.com), which is public domain. The
 war narration is Wikipedia's text (CC BY-SA 4.0), so `public/narration/` carries that
-licence too; it is read by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The
+licence too, as does `public/battle-facts.json`; the narration is read by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The
 code is not covered by any of these.
 
 - [PLAN.md](PLAN.md) — what v1 is and how it works
@@ -53,8 +54,12 @@ Everything planned for v1 is in: the map with country and sea labels, the year s
 panel that pulls its summary from Wikipedia and its rulers, portraits and events from
 Wikidata, a search box that takes a place, a person or a year, and a conflict layer:
 battle pins for the year on the slider, and the wars underway listed in the corner —
-hover one to tint the realms that were fighting it, click it to watch small figures march
-from each side toward the fighting, with smoke where the battles were.
+hover one to light the realms that fought it, click it to see its battles joined by a line,
+and point at a battle to single it out or play them in order with narration.
+
+The line is the order of the battles and nothing more: our sources don't say who attacked or
+which road an army took, so the map doesn't either. A realm lights only when its name is the
+war's own name for that side or one checked by hand in `src/sides.ts`; the rest stay unlit.
 
 The **Provinces** button under the year turns on a second layer: 2,492 provinces from
 [Chronas](https://chronas.org), each washed in the colour of whoever held it that year, so
@@ -62,10 +67,8 @@ one ruler's reach reads as a block rather than a name on a border. It covers 150
 Chronas publishes no ownership past the 1990s — and it is off until you ask for it, since
 it is the heaviest thing on the map.
 
-Those figures are silhouettes from [game-icons.net](https://game-icons.net), CC BY 3.0, by
-Delapouite, Lorc, Skoll, Cathelineau and Quoting. They are a stylised reading of a war, not
-a reconstruction: the sources say who fought, where and when, and nothing about routes or
-numbers.
+The battle and city marks are by Lorc and Delapouite, from
+[game-icons.net](https://game-icons.net), CC BY 3.0.
 
 Next up is whatever looks best from [IDEAS.md](IDEAS.md).
 

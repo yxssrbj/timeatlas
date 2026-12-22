@@ -16,11 +16,16 @@ import {
 import {
   battlesIn,
   loadConflicts,
+  loadFacts,
   matchSides,
   realmsAtWar,
   warsIn,
+  calendarGap,
+  dateText,
+  whenFought,
   type Battle,
   type Conflicts,
+  type Facts,
   type War,
 } from './conflicts'
 import { km2, reachOf } from './reach.ts'
@@ -28,6 +33,7 @@ import { fillOf, lookOf } from './look.ts'
 import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
 import { CREDITS } from './figures.ts'
 import { loadCities, type City } from './cities.ts'
+import { campaign } from './theatre.ts'
 import {
   loadEvents,
   loadPage,
@@ -46,6 +52,44 @@ const Rank = ({ place, of, among }: { place: number; of: number; among: string }
   <span className={place <= Math.min(10, of / 3) ? 'rank top' : 'rank'}>
     no. {place} of {of} {among}
   </span>
+)
+
+/** Something for the map to zoom to: the area these battles cover. */
+const around = (battles: Battle[]): RealmFeature => ({
+  type: 'Feature',
+  properties: { NAME: '', SUBJECTO: '', wikipedia: '' },
+  geometry: { type: 'MultiPoint', coordinates: battles.map((b) => [b.lon, b.lat]) },
+})
+
+/** Who fought, what came of it, who led and what it cost, side against side. */
+const BattleFacts = ({ facts }: { facts: Facts }) => (
+  <>
+    {facts.result && (
+      <p className="result">
+        <span>Result</span>
+        <strong>{facts.result}</strong>
+      </p>
+    )}
+    <div className="versus">
+      {facts.sides.map((side, i) => (
+        <section key={i}>
+          <h2>{side.join(', ')}</h2>
+          {!!facts.led?.[i].length && (
+            <p>
+              <span>Led by</span>
+              {facts.led[i].join(', ')}
+            </p>
+          )}
+          {facts.lost?.[i] && (
+            <p>
+              <span>Losses</span>
+              {facts.lost[i]}
+            </p>
+          )}
+        </section>
+      ))}
+    </div>
+  </>
 )
 
 export default function App() {
@@ -68,6 +112,7 @@ export default function App() {
   const [missed, setMissed] = useState<string | null>(null)
   const [conflicts, setConflicts] = useState<Conflicts>({ battles: [], wars: [] })
   const [battle, setBattle] = useState<Battle | null>(null)
+  const [facts, setFacts] = useState<Record<string, Facts>>({})
   const [chosenWar, setChosenWar] = useState<War | null>(null)
   const [story, setStory] = useState<string | null | undefined>(undefined)
   const [warHover, setWarHover] = useState<War | null>(null)
@@ -89,12 +134,19 @@ export default function App() {
   // Hovering a war previews who fought it; clicking one keeps that showing.
   const litWar = narrating ? chosenWar : (warHover ?? chosenWar)
 
-  /** The battles Wikidata says belong to this war. Empty for most of them, so the panel
-   *  says so rather than leaving the map looking broken. */
-  const itsBattles = useMemo(
-    () => (chosenWar ? conflicts.battles.filter((b) => b.of.includes(chosenWar.id)) : []),
+  /** The battles on the chosen war's line, which its cards step through. */
+  const stops = useMemo(
+    () =>
+      chosenWar
+        ? campaign(conflicts.battles, chosenWar.id).map((s) => conflicts.battles.find((b) => b.id === s.id)!)
+        : [],
     [conflicts, chosenWar],
   )
+
+  // A war just chosen comes into view: its line is what there is to point at.
+  useEffect(() => {
+    if (stops.length) setFocus(around(stops))
+  }, [stops])
 
   /** Which of a war's belligerents the map can actually draw, by the name the war uses. */
   const drawable = useMemo(
@@ -120,6 +172,8 @@ export default function App() {
   useEffect(() => {
     setStory(undefined)
     if (!reading) return
+    // A megabyte nobody needs until a battle is in sight. Without it the cards say less.
+    loadFacts().then(setFacts).catch(() => {})
     // Wars taken from Correlates of War have no Wikidata entity to read.
     if (!/^Q\d+$/.test(reading.id)) return setStory(null)
     let current = true
@@ -285,6 +339,8 @@ export default function App() {
         atWar={atWar}
         year={year}
         warId={litWar?.id}
+        still={!!chosenWar && litWar === chosenWar && !narrating}
+        picked={battle?.id}
         cities={cities}
         gains={loaded?.gains ?? []}
         gainsYear={loaded?.year}
@@ -320,11 +376,21 @@ export default function App() {
           setHover(ground ? { title: ground.province, note: `held by ${ground.ruler}`, ...at } : null)
         }
         onBattleHover={(hit, at) =>
-          setHover(hit ? { title: hit.name, note: `battle of ${hit.year}`, ...at } : null)
+          setHover(
+            hit
+              ? {
+                  title: hit.name,
+                  note: [whenFought(hit), facts[hit.id]?.result].filter(Boolean).join(' · '),
+                  ...at,
+                }
+              : null,
+          )
         }
         onBattlePick={(hit) => {
           setSelected(null)
-          setChosenWar(null)
+          setHover(null)
+          // A battle on the war's own line keeps the war, and its line, behind the card.
+          if (!stops.includes(hit)) setChosenWar(null)
           setBattle(hit)
         }}
       />
@@ -347,15 +413,51 @@ export default function App() {
             ×
           </button>
           <header>
+            {chosenWar && (
+              <button className="back" onClick={() => setBattle(null)}>
+                ‹ {chosenWar.name}
+              </button>
+            )}
             <h1>{battle.name}</h1>
-            <p className="sub">fought in {battle.year}</p>
+            <p className="sub">{whenFought(battle)}</p>
+            {facts[battle.id]?.when && (
+              <p className="sub">
+                Wikipedia says {facts[battle.id].when!.map(dateText).join(' – ')}
+                {!!calendarGap(battle.day, facts[battle.id].when![0]) &&
+                  `, ${calendarGap(battle.day, facts[battle.id].when![0])} days apart like the old calendar and ours`}
+              </p>
+            )}
           </header>
+          {chosenWar && (
+            <nav className="step">
+              {[-1, 1].map((by) => {
+                const here = stops.indexOf(battle)
+                const to = stops[here + by]
+                return (
+                  <button
+                    key={by}
+                    disabled={!to}
+                    onClick={() => {
+                      setBattle(to)
+                      // Bring the stretch of line between the two into view.
+                      setFocus(around([battle, to]))
+                    }}
+                  >
+                    {by < 0 ? '‹ ' : ''}
+                    {to?.name ?? (by < 0 ? 'First battle' : 'Last battle')}
+                    {by > 0 ? ' ›' : ''}
+                  </button>
+                )
+              })}
+            </nav>
+          )}
+          {facts[battle.id] && <BattleFacts facts={facts[battle.id]} />}
           <div className="story">
             {story === undefined && <p className="note">Reading Wikipedia…</p>}
             {story === null && <p className="note">Wikipedia has no article for this one.</p>}
             {story && <p>{story}</p>}
             <p className="caveat">
-              From{' '}
+              Source:{' '}
               <a
                 href={`https://www.wikidata.org/wiki/${battle.id}`}
                 target="_blank"
@@ -363,7 +465,8 @@ export default function App() {
               >
                 Wikidata
               </a>
-              . Verified source.
+              {facts[battle.id] && ' and Wikipedia’s fact box, which doesn’t say who attacked'}, read
+              automatically.
             </p>
           </div>
         </aside>
@@ -384,7 +487,7 @@ export default function App() {
         </div>
       )}
 
-      {chosenWar && !narrating && (
+      {chosenWar && !battle && !narrating && (
         <aside className="panel fighting">
           <button className="close" onClick={() => setChosenWar(null)} aria-label="Close">
             ×
@@ -392,25 +495,29 @@ export default function App() {
           <header>
             <h1>{chosenWar.name}</h1>
             <p className="sub">
-              {chosenWar.to ? `${chosenWar.from}–${chosenWar.to}` : `from ${chosenWar.from}`}
+              {!chosenWar.to
+                ? `from ${chosenWar.from}`
+                : chosenWar.to === chosenWar.from
+                  ? chosenWar.from
+                  : `${chosenWar.from}–${chosenWar.to}`}
             </p>
           </header>
-          {itsBattles.some((b) => b.day.length > 4) && (
+          {stops.length > 0 && (
             <button
               className="play"
               onClick={() => {
-                const dated = itsBattles.filter((b) => b.day.length > 4)
-                // Bring the war into view: the map zooms to fit these points.
-                setFocus({
-                  type: 'Feature',
-                  properties: { NAME: '', SUBJECTO: '', wikipedia: '' },
-                  geometry: { type: 'MultiPoint', coordinates: dated.map((b) => [b.lon, b.lat]) },
-                })
+                // Back to the whole war, with the panel gone and the map's full width to use.
+                setFocus(around(stops))
                 setNarrating(true)
               }}
             >
               ▶ Play the campaign
             </button>
+          )}
+          {stops.length > 0 && (
+            <p className="note">
+              Point at a battle on the line to single it out; click it to read what happened.
+            </p>
           )}
           <div className="story">
             {story === undefined && <p className="note">Reading Wikipedia…</p>}
@@ -430,21 +537,28 @@ export default function App() {
           ) : (
             <p className="note">No belligerents recorded for this war.</p>
           )}
-          {!itsBattles.some((b) => b.day.length > 4) && (
+          {chosenWar.sides.length > 0 && chosenWar.source === 'wikidata' && (
+            <p className="note">As Wikidata lists them, which can leave some out.</p>
+          )}
+          {chosenWar.sides.some((side) => !drawable.has(side)) && (
+            <p className="note">
+              Faded names aren’t lit on the map: we couldn’t be sure which land was theirs that year.
+            </p>
+          )}
+          {!stops.length && (
             <p className="note">
               No dated battle in our data names this war, so there is no campaign to play.
-              The countries that fought it are outlined on the map.
             </p>
           )}
           <p className="caveat">
-            The campaign is a stylised reading: the sources give who fought, where and when,
-            never the road an army took or who won. The narration is read from Wikipedia.{' '}
-            {CREDITS}
+            {stops.length > 0 &&
+              'The line joins this war’s battles by date, its twelve best known where there are more. It isn’t the road an army took, and the battle records don’t say who attacked. '}
+            The story is Wikipedia’s. {CREDITS}
           </p>
           <p className="caveat">
             {chosenWar.source === 'wikidata' ? (
               <>
-                From{' '}
+                Source:{' '}
                 <a
                   href={`https://www.wikidata.org/wiki/${chosenWar.id}`}
                   target="_blank"
@@ -452,10 +566,10 @@ export default function App() {
                 >
                   Wikidata
                 </a>
-                . Verified source.
+                , read automatically.
               </>
             ) : (
-              <>From the Correlates of War inter-state series. Verified source.</>
+              <>Source: the Correlates of War inter-state series.</>
             )}
           </p>
         </aside>
@@ -621,7 +735,7 @@ export default function App() {
 
               {page.qid && (
                 <p className="caveat">
-                  From{' '}
+                  Sources:{' '}
                   <a
                     href={`https://www.wikidata.org/wiki/${page.qid}`}
                     target="_blank"
@@ -637,7 +751,7 @@ export default function App() {
                   >
                     Wikipedia
                   </a>
-                  . Verified sources.
+                  , read automatically.
                 </p>
               )}
             </div>

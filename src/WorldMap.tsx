@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { geoBounds, geoCentroid, geoContains, geoGraticule10, geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoBounds, geoContains, geoGraticule10, geoNaturalEarth1, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
@@ -7,7 +7,7 @@ import type { Gain, Realm, RealmFeatures } from './borders'
 import type { Battle } from './conflicts'
 import { SEAS } from './seas'
 import Replay from './Replay.tsx'
-import { buildScene, type Point } from './theatre.ts'
+import { campaign } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { fillOf, type Look } from './look.ts'
 import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
@@ -48,6 +48,9 @@ type Props = {
   year: number
   /** The lit war, so the map can show its own battles and the road between them. */
   warId: string | undefined
+  /** The lit war is the chosen one: its line stands still and its battles can be picked. */
+  still: boolean
+  picked: string | undefined
   cities: City[]
   /** Land taken since the survey before, glowing once when the survey comes up. */
   gains: Gain[]
@@ -80,6 +83,8 @@ export default function WorldMap({
   atWar,
   year,
   warId,
+  still,
+  picked,
   cities,
   gains,
   gainsYear,
@@ -148,27 +153,13 @@ export default function WorldMap({
     })
   }, [projection])
 
-  /** The lit war's scene: where each side stands, and which battles belong to it. */
-  const scene = useMemo(() => {
-    if (!features || !path || atWar.size < 1) return null
-    const sides = [...atWar].flatMap((name) => {
-      const pieces = features.features.filter((f) => f.properties.NAME === name)
-      const biggest = pieces.sort((a, b) => path.area(b) - path.area(a))[0]
-      if (!biggest) return []
-      const at = geoCentroid(biggest) as Point
-      return Number.isNaN(at[0]) ? [] : [{ name, at }]
-    })
-    if (!warId) return null
-    const holds = (name: string, at: Point) =>
-      features.features.some((f) => f.properties.NAME === name && geoContains(f, at))
-    return buildScene(sides, allBattles, warId, holds)
-  }, [features, path, atWar, allBattles, warId])
+  /** The lit war's battles, in order. */
+  const stops = useMemo(() => (warId ? campaign(allBattles, warId) : []), [allBattles, warId])
 
-  /** The capitals the march passes, named as the campaign atlases name them. */
+  /** The capitals near the fighting, named as the campaign atlases name them. */
   const towns = useMemo(
-    () =>
-      scene?.attacker ? citiesNear(cities, [scene.attacker.entry, ...scene.stops.map((b) => b.at)], year) : [],
-    [scene, cities, year],
+    () => (stops.length ? citiesNear(cities, stops.map((b) => b.at), year) : []),
+    [stops, cities, year],
   )
 
   /** Province outlines cost more to draw than the realms do, and they only change when the
@@ -241,13 +232,21 @@ export default function WorldMap({
     const [[x0, y0], [x1, y1]] = path.bounds(focus)
     const span = Math.max(x1 - x0, 1)
     const rise = Math.max(y1 - y0, 1)
-    // A war's battles sit close together; zoomed to them alone you lose the country.
-    const most = focus.geometry?.type === 'MultiPoint' ? 3.5 : 12
-    const k = Math.max(1, Math.min(most, 0.55 * Math.min(width / span, height / rise)))
+    // The open panel hides part of the map, so centre on what is left (on a phone, nothing is).
+    const panel = document.querySelector<HTMLElement>('.panel')?.offsetWidth ?? 0
+    const free = panel < width * 0.6 ? width - panel : width
+    // Beside the panel the wars list takes the lower corner too, so stay above it.
+    const list = panel && free < width ? document.querySelector<HTMLElement>('.wars') : null
+    const tall = list ? Math.max(height * 0.4, list.offsetTop) : height
+    // A war's battles sit close together. Played, a tight zoom loses the country; read beside
+    // the panel, they have to be far enough apart to point at.
+    const most = focus.geometry?.type !== 'MultiPoint' ? 12 : panel ? 9 : 3.5
+    // A world war is wider than what's left, so the whole map may shrink to fit there.
+    const k = Math.max(free / width, Math.min(most, 0.55 * Math.min(free / span, tall / rise)))
     select(svg).call(
       behaviour.transform,
       zoomIdentity
-        .translate(width / 2, height / 2)
+        .translate(free / 2, tall / 2)
         .scale(k)
         .translate(-(x0 + x1) / 2, -(y0 + y1) / 2),
     )
@@ -380,7 +379,7 @@ export default function WorldMap({
               <g className={k > 3 ? 'provinces outlined' : 'provinces'}>{provinceFills}</g>
             )}
 
-            <g className="battles">
+            <g className={still ? 'battles quiet' : 'battles'}>
               {battles.map((battle) => {
                 const at = projection?.([battle.lon, battle.lat])
                 if (!at) return null
@@ -402,16 +401,20 @@ export default function WorldMap({
               })}
             </g>
 
-            {scene && warId && projection && (
+            {stops.length > 0 && warId && projection && (
               <Replay
-                key={`${warId}|${narrate}`}
-                scene={scene}
+                key={`${warId}|${narrate}|${still}`}
+                stops={stops}
                 war={warId}
                 towns={towns}
                 projection={projection}
                 size={type(20)}
                 narrate={narrate}
                 onCaption={onCaption}
+                still={still}
+                picked={picked}
+                onPoint={(id, at) => onBattleHover(allBattles.find((b) => b.id === id) ?? null, at)}
+                onPick={(id) => onBattlePick(allBattles.find((b) => b.id === id)!)}
               />
             )}
 

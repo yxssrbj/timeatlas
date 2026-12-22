@@ -53,13 +53,14 @@ const slice = (step) => {
 
 async function battles() {
   const found = new Map()
-  for (const [a, b] of slice(25)) {
+  // A long battle has a start and an end where a short one has a single date: Stalingrad has
+  // no "point in time" at all. The start comes first, since that is where it joins the line.
+  for (const prop of ['P580', 'P585']) for (const [a, b] of slice(25)) {
     const rows = await sparql(`
-      SELECT ?b ?bLabel ?date ?prec ?coord ?men ?dead ?of WHERE {
-        ?b wdt:P31/wdt:P279* wd:Q178561 ; wdt:P585 ?date ; wdt:P625 ?coord .
-        ?b p:P585/psv:P585 [ wikibase:timePrecision ?prec ] .
-        OPTIONAL { ?b wdt:P1132 ?men }
-        OPTIONAL { ?b wdt:P1120 ?dead }
+      SELECT ?b ?bLabel ?date ?prec ?until ?untilPrec ?coord ?links ?of WHERE {
+        ?b wdt:P31/wdt:P279* wd:Q178561 ; wdt:${prop} ?date ; wdt:P625 ?coord ; wikibase:sitelinks ?links .
+        ?b p:${prop}/psv:${prop} [ wikibase:timePrecision ?prec ] .
+        OPTIONAL { ?b p:P582/psv:P582 [ wikibase:timeValue ?until ; wikibase:timePrecision ?untilPrec ] }
         OPTIONAL { ?b wdt:P361+ ?of }
         FILTER(YEAR(?date) >= ${a} && YEAR(?date) <= ${b})
         SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
@@ -69,19 +70,18 @@ async function battles() {
       const point = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(r.coord.value)
       if (!name || /^Q\d+$/.test(name) || !point) continue
       const qid = qidOf(r.b.value)
-      // How many were there, and how many died: Wikidata gives these for some battles,
-      // sometimes several times over, so the largest figure stands.
-      const men = Number(r.men?.value) || undefined
-      const dead = Number(r.dead?.value) || undefined
       // Which war it belonged to, and when in the year: together these let the map walk a
       // campaign in the order it was actually fought. Wikidata hangs a battle off its
       // campaign or theatre, not the war itself, so the whole part-of chain is followed
       // and trimmed to the wars we keep once those are known.
       const of = r.of ? qidOf(r.of.value) : undefined
+      // Wikidata writes a year-only date as 1 January. Keeping that would put the
+      // Battle of Smolensk, fought in August, at the head of the 1812 campaign.
+      const day = Number(r.prec?.value) >= 11 ? r.date.value.slice(0, 10) : ''
+      const end = Number(r.untilPrec?.value) >= 11 ? r.until.value.slice(0, 10) : ''
       const already = found.get(qid)
       if (already) {
-        if (men) already.men = Math.max(already.men ?? 0, men)
-        if (dead) already.dead = Math.max(already.dead ?? 0, dead)
+        if (!already.day && day) Object.assign(already, { day, year: yearOf(day) })
         if (of && !already.of.includes(of)) already.of.push(of)
         continue
       }
@@ -89,18 +89,19 @@ async function battles() {
         id: qid,
         name,
         year: yearOf(r.date.value),
-        // Wikidata writes a year-only date as 1 January. Keeping that would put the
-        // Battle of Smolensk, fought in August, at the head of the 1812 campaign.
-        day: Number(r.prec?.value) >= 11 ? r.date.value.slice(0, 10) : '',
+        day,
+        ...(end ? { end } : {}),
         of: of ? [of] : [],
         lon: Math.round(Number(point[1]) * 1000) / 1000,
         lat: Math.round(Number(point[2]) * 1000) / 1000,
-        ...(men ? { men } : {}),
-        ...(dead ? { dead } : {}),
+        // How many Wikipedias (and sister sites) cover it, which is how a long war's few
+        // stops are chosen: how many fought is recorded for almost none of them.
+        fame: Number(r.links.value),
       })
     }
-    console.log(`  battles ${a}–${b}: ${rows.length} rows, ${found.size} kept so far`)
+    console.log(`  battles ${prop} ${a}–${b}: ${rows.length} rows, ${found.size} kept so far`)
   }
+  for (const b of found.values()) if (b.end && b.end <= b.day) delete b.end
   // Battles whose day nobody recorded sort after those that have one.
   return [...found.values()].sort(
     (x, y) => (x.day || '9').localeCompare(y.day || '9') || x.year - y.year,
@@ -172,12 +173,8 @@ async function cowWars() {
 
 const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
 
-console.log('Wikidata battles…')
-const fought = await battles()
-console.log('Wikidata wars…')
-const wars = await wikidataWars()
-console.log('Correlates of War…')
-const cow = await cowWars()
+console.log('Wikidata battles and wars, Correlates of War…')
+const [fought, wars, cow] = await Promise.all([battles(), wikidataWars(), cowWars()])
 
 // Wikidata first. The war series fills two gaps: wars it doesn't name at all, and wars
 // it names but leaves without belligerents — which is most of the point of having it.
@@ -207,6 +204,11 @@ for (const battle of fought) {
   if (battle.of.length) attached++
 }
 const fought_in = new Set(fought.flatMap((b) => b.of))
+
+// Self-check: the long battles are in, attached to their war. Stalingrad was missing once.
+const stalingrad = fought.find((b) => b.id === 'Q38789')
+if (!stalingrad?.day.startsWith('1942') || !stalingrad.of.includes('Q362'))
+  throw new Error(`Stalingrad should be a dated battle of WWII, got ${JSON.stringify(stalingrad)}`)
 
 writeFileSync(OUT, JSON.stringify({ battles: fought, wars }))
 const named = wars.filter((w) => w.sides.length).length

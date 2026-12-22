@@ -400,17 +400,12 @@ body {
 .overlay .coast { stroke: #e9dcbf; stroke-width: 0.7; stroke-opacity: 0.55; }
 
 /* --- the war replay ---------------------------------------------------
-   One arrow per campaign, coloured by the attacker's place among the war's sides. */
+   One line per war, in one colour: it is the order of battles, not any side's march. */
 .replay { pointer-events: none; }
 .replay path.trail, .replay path.trail-edge, .replay path.trail-glow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .replay .trail-edge { stroke: var(--halo); stroke-opacity: 0.8; }
 .replay .trail-glow { stroke-opacity: 0.55; }
-.replay.side-0 { --arrow: #e0574a; }
-.replay.side-1 { --arrow: #5aa3c8; }
-.replay.side-2 { --arrow: #c9a44e; }
-.replay.side-3 { --arrow: #6fa860; }
-.replay.side-4 { --arrow: #a9609a; }
-.replay.side-5 { --arrow: #5c8f55; }
+.replay { --arrow: #f0c661; }
 .replay .trail, .replay .trail-glow, .replay .ring { stroke: var(--arrow); }
 .replay .tip { fill: var(--arrow); }
 .replay .tip { stroke: var(--halo); stroke-width: 2; paint-order: stroke; }
@@ -421,7 +416,6 @@ body {
 .replay text { text-anchor: middle; fill: var(--glyph); stroke: var(--halo); paint-order: stroke; }
 .replay .fight-name { font-variant: small-caps; letter-spacing: 0.04em; font-weight: 600; }
 .replay .fight-date { font-style: italic; fill: #f1d79a; }
-.replay .leg.back .trail-glow { stroke-opacity: 0.25; }
 .replay .town path { fill: #d8b864; stroke: var(--halo); stroke-width: 20; paint-order: stroke; }
 .replay .town text { text-anchor: start; letter-spacing: 0.02em; }
 .panel .play {
@@ -430,6 +424,39 @@ body {
   background: var(--gold); border: 0; border-radius: 0.2rem; cursor: pointer;
 }
 .panel .play:hover { background: #ffdd8a; }
+
+/* One battle singled out of a chosen war: the rest of the line steps back. */
+.replay .targets path { fill: none; stroke: transparent; pointer-events: stroke; cursor: pointer; }
+.replay .targets circle { fill: transparent; pointer-events: all; cursor: pointer; }
+.replay .leg, .replay .fight, .replay .town { transition: opacity 160ms ease; }
+.replay .node { fill: var(--glyph); stroke: var(--halo); }
+.replay .dim { opacity: 0.13; }
+.replay.focused .town { opacity: 0.2; }
+.replay .lit .trail-glow { stroke-opacity: 0.9; }
+.battles.quiet { opacity: 0.3; }
+
+.panel .result { margin: 0; }
+.panel .result span, .versus span { display: block; font-size: 0.85rem; color: var(--ink-soft); }
+.panel .result strong { font-size: 1.4rem; line-height: 1.25; font-weight: 600; color: var(--gold); }
+.versus { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0 1.2rem; margin: 1.1rem 0; }
+.versus section + section { border-left: 1px solid var(--rule); padding-left: 1.2rem; }
+.panel .versus h2 { margin: 0 0 0.5rem; }
+.versus p { margin: 0 0 0.6rem; font-size: 0.9rem; line-height: 1.35; font-variant-numeric: lining-nums; }
+.panel .back {
+  display: block; margin: 0 0 0.5rem; padding: 0;
+  font: inherit; font-size: 0.9rem; color: #f6ecd6d9; background: none; border: 0; cursor: pointer;
+}
+.panel .back:hover { color: var(--ink); text-decoration: underline; }
+.step { display: flex; justify-content: space-between; gap: 0.6rem; margin: 0 0 1.2rem; }
+.step button {
+  flex: 1; padding: 0.5rem 0.7rem; text-align: left;
+  font: inherit; font-size: 0.85rem; color: var(--ink);
+  background: #f6ecd614; border: 0; border-radius: 0.2rem; cursor: pointer;
+}
+.step button:last-child { text-align: right; }
+.step button:hover:enabled { background: #f6ecd62b; }
+.step button:disabled { color: var(--ink-soft); opacity: 0.6; cursor: default; }
+
 .caption {
   position: absolute; left: 50%; bottom: 7.6rem; transform: translateX(-50%);
   display: flex; align-items: flex-end; gap: 1rem;

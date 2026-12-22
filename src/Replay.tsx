@@ -1,31 +1,34 @@
-/** A war told as a campaign, the way the documentaries draw it: one arrow growing from the
- *  attacker through its battles in date order, each battle flaring as the arrow reaches it,
- *  the date running beside the head, and the way home drawn as a retreat.
+/** A war told as a campaign, the way the documentaries draw it: one line growing through its
+ *  battles in date order, each battle flaring as the line reaches it, the date running
+ *  beside the head. It says what came next, not who attacked or which way they marched.
  *
- *  Hovering a war plays it silently, over and over. Played from the war panel (`narrate`),
+ *  Hovering a war plays it silently, over and over. Once chosen it stands still, whole, so
+ *  one battle can be singled out from the rest (`still`). Played from the war panel (`narrate`),
  *  it goes once: the war's opening lines, then a line per battle, read aloud and captioned,
- *  with the arrow waiting for the voice.
+ *  with the line waiting for the voice.
  *
- *  Its own component so the frame clock redraws the arrow and nothing else: the map
+ *  Its own component so the frame clock redraws the line and nothing else: the map
  *  underneath is hundreds of paths and has no business re-rendering every frame. */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { geoInterpolate, type GeoProjection } from 'd3-geo'
 import { BATTLE_MARK, BOX, CITY_MARK } from './figures.ts'
-import { retreats, type Point, type Scene } from './theatre.ts'
+import { pathOf, type Stop } from './theatre.ts'
 import { LIVE_VOICE, battleLine, opening, type Script } from './narration.ts'
 import { loadSummary } from './wikidata.ts'
 import type { City } from './cities.ts'
+import { dateText } from './conflicts.ts'
 
-const MOVE = 1.4 // seconds the arrow takes between two battles
+const MOVE = 1.4 // seconds the line takes between two battles
 const PAUSE = 1.2 // seconds it holds on each battle when nobody is speaking
 const HOLD = 4 // seconds a silent replay stays finished before it plays again
 const PER_LEG = 24 // screen points per leg, enough for a great circle to bend smoothly
 
-function useClock() {
+function useClock(running: boolean) {
   const [now, setNow] = useState(0)
   const frame = useRef(0)
   useEffect(() => {
+    if (!running) return
     const began = performance.now()
     const tick = (at: number) => {
       setNow((at - began) / 1000)
@@ -33,14 +36,11 @@ function useClock() {
     }
     frame.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame.current)
-  }, [])
+  }, [running])
   return now
 }
 
 const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2)
-const dateText = (ms: number) =>
-  // Days parse as midnight UTC; read in local time, west of Greenwich they'd show the day before.
-  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 /** About how long a line takes to say, for when nothing tells us it has been said. */
 const readingTime = (text: string) => (text.split(' ').length / 2.6 + 1.5) * 1000
 
@@ -108,7 +108,7 @@ type Lines = { intro: string; battles: string[]; recorded: boolean }
 /** Where each line's audio comes from: the recording a deployed site ships (npm run
  *  narration), or, in development, Kokoro speaking it live (vite.config.ts). A deployed
  *  war with no recording has none, and the browser's voice reads it. */
-function sourcesFor(war: string, stops: Scene['stops'], lines: Lines): (string | undefined)[] {
+function sourcesFor(war: string, stops: Stop[], lines: Lines): (string | undefined)[] {
   const texts = [lines.intro, ...lines.battles]
   if (lines.recorded) return ['intro', ...stops.map((b) => b.id)].map((name) => `narration/${war}/${name}.m4a`)
   if (import.meta.env.DEV) return texts.map((t) => `${LIVE_VOICE}?text=${encodeURIComponent(t)}`)
@@ -117,7 +117,7 @@ function sourcesFor(war: string, stops: Scene['stops'], lines: Lines): (string |
 
 /** What the narrator says for this war: the recorded script if there is one, else the same
  *  lines read live from Wikipedia. */
-async function linesFor(war: string, stops: Scene['stops']): Promise<Lines> {
+async function linesFor(war: string, stops: Stop[]): Promise<Lines> {
   const script: Script | undefined = await fetch(`narration/${war}/script.json`)
     .then((r) => (r.ok ? r.json() : undefined))
     .catch(() => undefined)
@@ -130,32 +130,34 @@ async function linesFor(war: string, stops: Scene['stops']): Promise<Lines> {
 }
 
 type Props = {
-  scene: Scene
+  stops: Stop[]
   war: string
   towns: City[]
   projection: GeoProjection
   size: number
   narrate: boolean
   onCaption: (text: string | null) => void
+  still: boolean
+  /** The battle whose card is open. */
+  picked: string | undefined
+  onPoint: (battle: string | null, at: { x: number; y: number }) => void
+  onPick: (battle: string) => void
 }
 
-export default function Replay({ scene, war, towns, projection, size, narrate, onCaption }: Props) {
-  const now = useClock()
-  const { attacker, stops } = scene
+export default function Replay({ stops, war, towns, projection, size, narrate, onCaption, still, picked, onPoint, onPick }: Props) {
+  const now = useClock(!still)
+  const [pointed, setPointed] = useState<string | null>(null)
 
-  // Each leg as a run of screen points, so the arrow can be drawn up to any point on it.
-  const legs = useMemo(() => {
-    if (!attacker) return []
-    const points: Point[] = [attacker.entry, ...stops.map((b) => b.at)]
-    const back = retreats(points)
-    return points.slice(0, -1).map((from, i) => {
-      const along = geoInterpolate(from, points[i + 1])
-      return {
-        back: back[i],
-        line: Array.from({ length: PER_LEG + 1 }, (_, k) => projection(along(k / PER_LEG)) as [number, number]),
-      }
-    })
-  }, [attacker, stops, projection])
+  // Each leg as a run of screen points, so the line can be drawn up to any point on it. Leg
+  // i leads to stop i; the first battle has nothing before it, so its leg goes nowhere.
+  const legs = useMemo(
+    () =>
+      stops.map((to, i) => {
+        const along = geoInterpolate(stops[Math.max(0, i - 1)].at, to.at)
+        return Array.from({ length: PER_LEG + 1 }, (_, k) => projection(along(k / PER_LEG)) as [number, number])
+      }),
+    [stops, projection],
+  )
 
   // Town names that would sit on one another are left off: a smudge of labels is no map.
   const named = useMemo(() => {
@@ -192,6 +194,14 @@ export default function Replay({ scene, war, towns, projection, size, narrate, o
     })
     return () => {
       live = false
+      // Clips still loading hold every connection to the server, and the next replay waits on them.
+      for (const clip of clips.current) {
+        if (!clip) continue
+        clip.onerror = null
+        clip.removeAttribute('src')
+        clip.load()
+      }
+      clips.current = []
     }
   }, [narrate, war, stops])
 
@@ -204,7 +214,7 @@ export default function Replay({ scene, war, towns, projection, size, narrate, o
   const elapsed = now - stage.since
 
   useEffect(() => {
-    if (!legs.length || (narrate && !lines)) return
+    if (still || !legs.length || (narrate && !lines)) return
     const at = stage.at
     const next = () =>
       setStage((s) => (s.at === at ? { at: at + 1, since: performance.now() / 1000 - began.current, said: -1 } : s))
@@ -214,7 +224,7 @@ export default function Replay({ scene, war, towns, projection, size, narrate, o
       return
     }
     if (at % 2 === 1) {
-      if (elapsed >= MOVE) next()
+      if (at === 1 || elapsed >= MOVE) next()
       return
     }
     if (!narrate) {
@@ -232,28 +242,33 @@ export default function Replay({ scene, war, towns, projection, size, narrate, o
   })
   useEffect(() => hush, [])
 
-  if (!attacker || !legs.length) return null
-  const at = stage.at
+  if (!legs.length) return null
+  const at = still ? last : stage.at
   const marching = at % 2 === 1 && at !== last
   const halt = at > 0 && at % 2 === 0
   const leg = at === 0 ? -1 : Math.min(legs.length - 1, Math.floor((at - 1) / 2))
   const f = marching ? ease(Math.min(1, elapsed / MOVE)) : 1
   const reached = at === 0 ? 0 : marching ? leg : leg + 1
 
-  // The arrow so far, a leg at a time, so the way back can be drawn as the way back.
+  // The line so far, a leg at a time, so one can be singled out.
+  const far = (projection([179.9, 0])![0] - projection([-179.9, 0])![0]) / 2
   const drawn = legs.slice(0, leg + 1).map((l, i) => {
     if (i < leg || !marching) return l
     const upto = f * PER_LEG
     const k = Math.floor(upto)
-    const line = l.line.slice(0, k + 1)
-    if (k < PER_LEG) {
-      const [a, b] = [l.line[k], l.line[k + 1]]
+    const line = l.slice(0, k + 1)
+    if (k < PER_LEG && Math.abs(l[k + 1][0] - l[k][0]) < far) {
+      const [a, b] = [l[k], l[k + 1]]
       line.push([a[0] + (b[0] - a[0]) * (upto - k), a[1] + (b[1] - a[1]) * (upto - k)])
     }
-    return { back: l.back, line }
+    return line
   })
-  const d = (line: [number, number][]) => line.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join('')
-  const tip = drawn.at(-1)?.line
+  const d = (line: [number, number][]) => pathOf(line, far)
+  // Pointing at a battle or at the leg leading to it singles out both.
+  const focus = still ? stops.findIndex((b) => b.id === (pointed ?? picked)) : -1
+  const shade = (i: number) => (focus < 0 ? '' : i === focus ? ' lit' : ' dim')
+  const headed = focus < 0 ? drawn.length - 1 : focus
+  const tip = drawn[headed]
   const [hx, hy] = tip?.at(-1) ?? [0, 0]
   const [px, py] = tip?.at(-3) ?? [0, 0]
   const heading = (Math.atan2(hy - py, hx - px) * 180) / Math.PI
@@ -261,13 +276,13 @@ export default function Replay({ scene, war, towns, projection, size, narrate, o
   // The date beside the head runs on from one battle's day to the next.
   const from = Date.parse(stops[Math.max(0, leg - 1)].day)
   const to = Date.parse(stops[Math.max(0, leg)].day)
-  const date = leg < 0 ? '' : dateText(marching && leg > 0 ? from + (to - from) * f : to)
+  const date = still || leg < 0 ? '' : dateText(marching && leg > 0 ? from + (to - from) * f : to)
 
   const scale = size / BOX
   const latest = reached - 1
   const pulse = halt ? (elapsed % 1.6) / 1.6 : 1
   return (
-    <g className={`replay side-${attacker.side % 6}`}>
+    <g className={focus < 0 ? 'replay' : 'replay focused'}>
       <defs>
         <filter id="replay-glow" x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation={size * 0.35} />
@@ -291,19 +306,14 @@ export default function Replay({ scene, war, towns, projection, size, narrate, o
         )
       })}
 
-      {drawn.map((l, i) => (
-        <g key={i} className={l.back ? 'leg back' : 'leg'}>
-          <path className="trail-glow" d={d(l.line)} strokeWidth={size * 0.9} filter="url(#replay-glow)" />
-          <path className="trail-edge" d={d(l.line)} strokeWidth={size * 0.5} />
-          <path
-            className="trail"
-            d={d(l.line)}
-            strokeWidth={size * 0.3}
-            strokeDasharray={l.back ? `${size * 0.5} ${size * 0.4}` : undefined}
-          />
+      {drawn.map((l, i) => i > 0 && (
+        <g key={i} className={`leg${shade(i)}`}>
+          <path className="trail-glow" d={d(l)} strokeWidth={size * 0.9} filter="url(#replay-glow)" />
+          <path className="trail-edge" d={d(l)} strokeWidth={size * 0.5} />
+          <path className="trail" d={d(l)} strokeWidth={size * 0.3} />
         </g>
       ))}
-      {tip && (
+      {tip && headed > 0 && (
         <path
           className="tip"
           transform={`translate(${hx}, ${hy}) rotate(${heading}) scale(${size * 0.05})`}
@@ -314,18 +324,23 @@ export default function Replay({ scene, war, towns, projection, size, narrate, o
       {stops.slice(0, reached).map((b, i) => {
         const spot = projection(b.at)
         if (!spot) return null
-        const fresh = i === latest
+        const fresh = still ? i === focus : i === latest
         return (
-          <g key={b.id} className={fresh ? 'fight now' : 'fight'}>
+          <g key={b.id} className={`fight${fresh ? ' now' : ''}${shade(i)}`}>
             {fresh && halt && (
               <>
                 <circle className="ring" cx={spot[0]} cy={spot[1]} r={size * (0.4 + 2.6 * pulse)} opacity={1 - pulse} strokeWidth={size * 0.12} />
                 {elapsed < 1 && <circle className="burst" cx={spot[0]} cy={spot[1]} r={size * 0.9 * (1 - elapsed)} opacity={1 - elapsed} />}
               </>
             )}
-            <g transform={`translate(${spot[0]}, ${spot[1]}) scale(${scale * (fresh ? 0.9 : 0.5)}) translate(${-BOX / 2}, ${-BOX / 2})`}>
-              <path className="swords" d={BATTLE_MARK} />
-            </g>
+            {still && !fresh ? (
+              // Swords this small are a smudge; standing still, a battle is something to aim at.
+              <circle className="node" cx={spot[0]} cy={spot[1]} r={size * 0.27} strokeWidth={size * 0.1} />
+            ) : (
+              <g transform={`translate(${spot[0]}, ${spot[1]}) scale(${scale * (fresh ? 0.9 : 0.5)}) translate(${-BOX / 2}, ${-BOX / 2})`}>
+                <path className="swords" d={BATTLE_MARK} />
+              </g>
+            )}
             {fresh && (
               <text className="fight-name" x={spot[0]} y={spot[1] - size * 0.9} fontSize={size * 0.75} strokeWidth={size * 0.16}>
                 {b.name}
@@ -339,6 +354,29 @@ export default function Replay({ scene, war, towns, projection, size, narrate, o
         <text className="fight-date" x={hx} y={hy + size * 1.3} fontSize={size * 0.6} strokeWidth={size * 0.14}>
           {date}
         </text>
+      )}
+
+      {/* Wide, unseen targets over everything: a line this thin is hard to point at. The
+          battles come last, so where lines cross one the battle wins. */}
+      {still && (
+        <g className="targets">
+          {[...legs.entries(), ...stops.entries()].map(([i, what], n) => {
+            const on = {
+              onMouseMove: (e: React.MouseEvent) => {
+                setPointed(stops[i].id)
+                onPoint(stops[i].id, { x: e.clientX, y: e.clientY })
+              },
+              onMouseLeave: () => {
+                setPointed(null)
+                onPoint(null, { x: 0, y: 0 })
+              },
+              onClick: () => onPick(stops[i].id),
+            }
+            if (Array.isArray(what)) return <path key={n} d={d(what)} strokeWidth={size * 0.9} {...on} />
+            const spot = projection(what.at)
+            return spot && <circle key={n} cx={spot[0]} cy={spot[1]} r={size * 0.6} {...on} />
+          })}
+        </g>
       )}
     </g>
   )
