@@ -9,7 +9,7 @@ import { SEAS } from './seas'
 import Replay from './Replay.tsx'
 import { buildScene, type Point } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
-import { lookOf } from './look.ts'
+import { fillOf, type Look } from './look.ts'
 import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
@@ -35,6 +35,8 @@ function useSize(ref: React.RefObject<HTMLElement | null>) {
 
 type Props = {
   features: RealmFeatures | undefined
+  /** Coast, borders by weight, and a hue per realm that its neighbours don't share. */
+  look: Look | undefined
   selected: RealmFeature | null
   /** Set by the search box: the realm to bring into view. */
   focus: RealmFeature | null
@@ -70,6 +72,7 @@ type Props = {
 
 export default function WorldMap({
   features,
+  look,
   selected,
   focus,
   battles,
@@ -109,8 +112,6 @@ export default function WorldMap({
 
   const path = useMemo(() => (projection ? geoPath(projection) : null), [projection])
 
-  /** Coast, borders by weight, and a hue per realm that its neighbours don't share. */
-  const look = useMemo(() => (features ? lookOf(features) : undefined), [features])
   /** The paths that don't change with zoom: drawn once per snapshot or resize, not per frame. */
   const ground = useMemo(() => {
     if (!path || !look) return undefined
@@ -346,7 +347,7 @@ export default function WorldMap({
                 className={`realm${realm === selected ? ' selected' : ''}${
                   atWar.has(realm.properties.NAME) ? ' at-war' : ''
                 }`}
-                fill={look && look.hue[i] >= 0 ? `var(--hue-${look.hue[i] + 1})` : 'var(--unclaimed)'}
+                fill={fillOf(look, i)}
                 d={path(realm) ?? undefined}
                 onMouseMove={(e) =>
                   onHover(realm, { x: e.clientX, y: e.clientY }, groundUnder(e.clientX, e.clientY)?.ruler)

@@ -14,6 +14,10 @@ export type Look = {
   hue: number[]
 }
 
+/** The map's fill for the i-th feature, which the detail panel's header shares. */
+export const fillOf = (look: Look | undefined, i: number): string =>
+  look && look.hue[i] >= 0 ? `var(--hue-${look.hue[i] + 1})` : 'var(--unclaimed)'
+
 export const HUES = 10
 /** Steradians, about 160,000 km²: a realm this big has a frontier, not a tribal edge. */
 const BIG = 0.004

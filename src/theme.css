@@ -89,34 +89,53 @@ body {
 /* --- detail panel ---------------------------------------------------- */
 
 .panel {
+  /* The header takes the realm's colour off the map, or red for a war or a battle. Same hue,
+     fixed lightness and more chroma, so it is lively and the title stays readable on any. */
+  --realm: var(--hue-4);
+  --band: oklch(from var(--realm) 0.42 calc(c * 1.7) h);
+  --bright: oklch(from var(--realm) 0.8 calc(c * 1.5) h);
+  --ink: #f6ecd6;
+  --ink-soft: #c9bda3;
+  --rule: #f6ecd626;
+  --gold: #f0c661;
   position: absolute;
   top: 0; right: 0; bottom: 0;
   width: var(--panel-w);
-  padding: 1.4rem 1.5rem 7rem;
+  padding: 0 1.5rem 7rem;
   overflow-y: auto;
-  background: var(--paper);
-  border-left: 1px solid var(--rule);
-  box-shadow: -4px 0 18px #0000001f;
+  color: var(--ink);
+  background: #14252e;
+  box-shadow: -4px 0 18px #00000055;
 }
-.panel h1 { margin: 0 0 0.1rem; font-size: 1.4rem; font-weight: 600; }
-.panel .sub { margin: 0; color: var(--ink-soft); font-style: italic; }
+.panel.fighting { --realm: #8f4a43; }
+.panel header {
+  margin: 0 -1.5rem 1.2rem;
+  padding: 1.6rem 3.2rem 1.2rem 1.5rem;
+  background: var(--band);
+}
+.panel h1 { margin: 0 0 0.25rem; font-size: 1.9rem; line-height: 1.1; font-weight: 600; text-wrap: balance; }
+.panel .sub { margin: 0; color: #f6ecd6d9; }
 .panel .close {
-  position: absolute; top: 0.7rem; right: 0.9rem;
+  position: absolute; z-index: 1; top: 0.9rem; right: 0.9rem;
   background: none; border: 0; cursor: pointer;
-  font-family: var(--serif); font-size: 1.3rem; color: var(--ink-soft);
+  font-family: var(--serif); font-size: 1.5rem; color: var(--ink);
 }
-.panel dt { margin-top: 0.9rem; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
-.panel dd { margin: 0.15rem 0 0; }
 .panel .reach { margin: 0; }
-.panel .reach dt { margin-top: 0.5rem; }
-.panel a { color: var(--gold); }
-.panel h2 {
-  margin: 1.4rem 0 0.5rem;
-  font-size: 0.78rem; font-weight: 600;
-  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft);
+.panel .reach dt { margin-top: 0.9rem; font-size: 0.88rem; color: var(--ink-soft); }
+.panel .reach dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.7rem; margin: 0.1rem 0 0; }
+.panel .reach strong { font-size: 1.6rem; line-height: 1.2; font-weight: 600; color: var(--gold); font-variant-numeric: lining-nums; }
+/* Green and red are kept for change, so a figure never takes the realm's own colour. */
+.panel .reach .gained { color: #86d995; }
+.panel .reach .lost { color: #ff8f7d; }
+.panel .rank {
+  padding: 0.1rem 0.6rem; border-radius: 1rem;
+  font-size: 0.8rem; font-variant-numeric: lining-nums; background: #f6ecd61f;
 }
+.panel .rank.top { background: var(--gold); color: #14252e; font-weight: 600; }
+.panel a { color: var(--gold); }
+.panel h2 { margin: 1.7rem 0 0.5rem; font-size: 1.15rem; font-weight: 600; color: var(--bright); }
 .panel .note { margin-top: 1rem; font-size: 0.85rem; color: var(--ink-soft); font-style: italic; }
-.panel .caveat { margin-top: 0.7rem; font-size: 0.72rem; color: var(--ink-soft); }
+.panel .caveat { margin-top: 0.7rem; font-size: 0.75rem; color: var(--ink-soft); }
 
 .story p { line-height: 1.5; }
 .story .plate {
@@ -137,14 +156,14 @@ body {
   border: 1px dashed var(--rule); color: var(--ink-soft); font-size: 0.68rem;
 }
 .figures strong { display: block; font-weight: 600; }
-.figures .reign { display: block; color: var(--ink-soft); }
+.figures .reign { display: block; color: var(--gold); font-variant-numeric: lining-nums; }
 .figures .office { display: block; color: var(--ink-soft); font-size: 0.68rem; font-style: italic; }
 
 .events { list-style: none; margin: 0; padding: 0; clear: both; }
 .events li { padding: 0.55rem 0; border-top: 1px solid var(--rule); font-size: 0.85rem; }
 .events li:first-child { border-top: 0; }
 .events .headline { display: flex; gap: 0.6rem; margin: 0; }
-.events .when { flex: 0 0 2.6rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.events .when { flex: 0 0 2.6rem; color: var(--bright); font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
 .events .gist { margin: 0.2rem 0 0 3.2rem; font-size: 0.8rem; line-height: 1.45; color: var(--ink-soft); }
 
 /* --- map labels ------------------------------------------------------ */
@@ -343,7 +362,7 @@ body {
 }
 .sides li.onMap {
   color: var(--ink);
-  border-left: 3px solid #a8453c;
+  border-left: 3px solid var(--bright);
   padding-left: 0.65rem;
 }
 
@@ -407,10 +426,10 @@ body {
 .replay .town text { text-anchor: start; letter-spacing: 0.02em; }
 .panel .play {
   margin: 0.8rem 0 0.2rem; padding: 0.4rem 0.8rem;
-  font: inherit; font-size: 0.85rem; color: var(--gold);
-  background: none; border: 1px solid var(--gold); cursor: pointer;
+  font: inherit; font-size: 0.95rem; font-weight: 600; color: #14252e;
+  background: var(--gold); border: 0; border-radius: 0.2rem; cursor: pointer;
 }
-.panel .play:hover { background: #c9a44e1a; }
+.panel .play:hover { background: #ffdd8a; }
 .caption {
   position: absolute; left: 50%; bottom: 7.6rem; transform: translateX(-50%);
   display: flex; align-items: flex-end; gap: 1rem;

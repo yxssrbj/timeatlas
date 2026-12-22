@@ -24,6 +24,7 @@ import {
   type War,
 } from './conflicts'
 import { km2, reachOf } from './reach.ts'
+import { fillOf, lookOf } from './look.ts'
 import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
 import { CREDITS } from './figures.ts'
 import { loadCities, type City } from './cities.ts'
@@ -39,6 +40,13 @@ import {
 
 const FIRST = 1500
 const LAST = new Date().getFullYear()
+
+/** Gold for the ten largest (or the top third of a short list), so a great power stands out. */
+const Rank = ({ place, of, among }: { place: number; of: number; among: string }) => (
+  <span className={place <= Math.min(10, of / 3) ? 'rank top' : 'rank'}>
+    no. {place} of {of} {among}
+  </span>
+)
 
 export default function App() {
   const [year, setYear] = useState(1700)
@@ -172,6 +180,7 @@ export default function App() {
   }
 
   const shown = snapshots.length ? nearestSnapshot(year, snapshots) : null
+  const look = useMemo(() => (loaded ? lookOf(loaded.features) : undefined), [loaded])
   const reach = useMemo(
     () =>
       selected && shown !== null
@@ -268,6 +277,7 @@ export default function App() {
 
       <WorldMap
         features={loaded?.features}
+        look={look}
         selected={selected}
         focus={focus}
         battles={fought}
@@ -332,12 +342,14 @@ export default function App() {
       )}
 
       {battle && (
-        <aside className="panel">
+        <aside className="panel fighting">
           <button className="close" onClick={() => setBattle(null)} aria-label="Close">
             ×
           </button>
-          <h1>{battle.name}</h1>
-          <p className="sub">fought in {battle.year}</p>
+          <header>
+            <h1>{battle.name}</h1>
+            <p className="sub">fought in {battle.year}</p>
+          </header>
           <div className="story">
             {story === undefined && <p className="note">Reading Wikipedia…</p>}
             {story === null && <p className="note">Wikipedia has no article for this one.</p>}
@@ -373,14 +385,16 @@ export default function App() {
       )}
 
       {chosenWar && !narrating && (
-        <aside className="panel">
+        <aside className="panel fighting">
           <button className="close" onClick={() => setChosenWar(null)} aria-label="Close">
             ×
           </button>
-          <h1>{chosenWar.name}</h1>
-          <p className="sub">
-            {chosenWar.to ? `${chosenWar.from}–${chosenWar.to}` : `from ${chosenWar.from}`}
-          </p>
+          <header>
+            <h1>{chosenWar.name}</h1>
+            <p className="sub">
+              {chosenWar.to ? `${chosenWar.from}–${chosenWar.to}` : `from ${chosenWar.from}`}
+            </p>
+          </header>
           {itsBattles.some((b) => b.day.length > 4) && (
             <button
               className="play"
@@ -476,19 +490,26 @@ export default function App() {
       )}
 
       {selected && (
-        <aside className="panel">
+        <aside
+          className="panel"
+          style={
+            {
+              '--realm': fillOf(look, loaded?.features.features.indexOf(selected) ?? -1),
+            } as React.CSSProperties
+          }
+        >
           <button className="close" onClick={() => setSelected(null)} aria-label="Close">
             ×
           </button>
-          <h1>{selected.properties.NAME}</h1>
-          <p className="sub">as it stood in {shown}</p>
-
-          {selected.properties.SUBJECTO !== selected.properties.NAME && (
-            <dl>
-              <dt>Answered to</dt>
-              <dd>{selected.properties.SUBJECTO}</dd>
-            </dl>
-          )}
+          <header>
+            <h1>{selected.properties.NAME}</h1>
+            <p className="sub">as it stood in {shown}</p>
+            {selected.properties.SUBJECTO !== selected.properties.NAME && (
+              <p className="sub">
+                answered to <strong>{selected.properties.SUBJECTO}</strong>
+              </p>
+            )}
+          </header>
 
           {reach && (
             <>
@@ -496,15 +517,18 @@ export default function App() {
               <dl className="reach">
                 <dt>Home land</dt>
                 <dd>
-                  {km2(reach.home)}, no. {reach.homeRank} of {reach.realms} on the map
+                  <strong>{km2(reach.home)}</strong>
+                  <Rank place={reach.homeRank} of={reach.realms} among="on the map" />
                 </dd>
                 {reach.empire && (
                   <>
-                    <dt>With those who answer to it</dt>
+                    <dt>
+                      With the {reach.empire.subjects}{' '}
+                      {reach.empire.subjects === 1 ? 'realm that answers' : 'realms that answer'} to it
+                    </dt>
                     <dd>
-                      {km2(reach.empire.whole)} across {reach.empire.subjects} more{' '}
-                      {reach.empire.subjects === 1 ? 'realm' : 'realms'}, no. {reach.empire.rank} of{' '}
-                      {reach.empire.rulers} that rule others
+                      <strong>{km2(reach.empire.whole)}</strong>
+                      <Rank place={reach.empire.rank} of={reach.empire.rulers} among="that rule others" />
                     </dd>
                   </>
                 )}
@@ -512,11 +536,16 @@ export default function App() {
                   <>
                     <dt>Home land since {reach.since.year}</dt>
                     <dd>
-                      {reach.since.change === undefined
-                        ? 'New: no realm by this name on that map'
-                        : reach.since.change === 0
-                          ? 'About the same'
-                          : `${reach.since.change > 0 ? '+' : '−'}${km2(Math.abs(reach.since.change))}`}
+                      {reach.since.change === undefined ? (
+                        'New: no realm by this name on that map'
+                      ) : reach.since.change === 0 ? (
+                        'About the same'
+                      ) : (
+                        <strong className={reach.since.change > 0 ? 'gained' : 'lost'}>
+                          {reach.since.change > 0 ? '+' : '−'}
+                          {km2(Math.abs(reach.since.change))}
+                        </strong>
+                      )}
                     </dd>
                   </>
                 )}
