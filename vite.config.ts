@@ -39,7 +39,9 @@ const liveVoice: PluginOption = {
     const say = (text: string) => {
       let wav = spoken.get(text)
       if (!wav) {
-        tts ??= import('kokoro-js').then(({ KokoroTTS }) =>
+        // Named through a variable so type-checking passes on a clone without kokoro-js.
+        const kokoro = 'kokoro-js'
+        tts ??= import(kokoro).then(({ KokoroTTS }) =>
           KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' }),
         )
         wav = (queue = queue.then(async () => {
