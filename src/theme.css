@@ -1,28 +1,83 @@
 /* Night atlas, as the history documentaries draw it: dark land and darker water, so a
-   lit country, a glowing march and a plume of smoke carry the picture. Colours live here
-   as tokens so the later era-based palette shift (see IDEAS.md) is a token swap. */
+   lit country and a glowing march carry the picture. The colours follow the era on the
+   slider: App puts its id (look.ts) on the page as data-era, and each era is one block here. */
+
+/* Registered as colours so that they can fade: the page moves them all in one transition. */
+@property --sea { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --shelf { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --coast { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --line { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --paper { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --ink-soft { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --gold { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-1 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-2 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-3 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-4 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-5 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-6 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-7 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-8 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-9 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --hue-10 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --unclaimed { syntax: '<color>'; inherits: true; initial-value: #000; }
+
+/* --tint and --mix say what the realms are washed with and how much; --lift and --vivid how
+   much lighter and stronger they are first. The hue itself never changes. */
+/* Parchment and brass. */
+:root[data-era='sail'] {
+  --sea: #1d150c; --shelf: #7a5c33; --coast: #f0cf8e; --line: #241405;
+  --paper: #241a10; --ink: #f2dfb8; --ink-soft: #b99e72; --gold: #e0a94f;
+  --tint: #b98a45; --mix: 25%; --lift: 0.02; --vivid: 1.15;
+  --relief: 1; --coast-o: 0.75;
+}
+/* A pale printed atlas. */
+:root[data-era='light'] {
+  --sea: #10201f; --shelf: #4f8077; --coast: #f3ecd0; --line: #10201c;
+  --paper: #172826; --ink: #eee9d3; --ink-soft: #9fb0a0; --gold: #a9c98f;
+  --tint: #cfc7a4; --mix: 22%; --lift: 0.07; --vivid: 1.1;
+  --relief: 0.8; --coast-o: 0.8;
+}
+/* Soot and copper. */
+:root[data-era='steam'] {
+  --sea: #121113; --shelf: #4c4645; --coast: #d08a5a; --line: #050505;
+  --paper: #1c1a1b; --ink: #eadfd6; --ink-soft: #a3958c; --gold: #dc8450;
+  --tint: #5a5150; --mix: 28%; --lift: -0.02; --vivid: 1.15;
+  --relief: 1; --coast-o: 0.7;
+}
+/* Night blue and lamplight. */
+:root[data-era='electric'] {
+  --sea: #0a1026; --shelf: #3a4c91; --coast: #ffd27a; --line: #070a18;
+  --paper: #121936; --ink: #f7ebcf; --ink-soft: #a3a6c4; --gold: #ffc65c;
+  --tint: #3b3f73; --mix: 16%; --lift: 0.02; --vivid: 1.35;
+  --relief: 0.75; --coast-o: 0.85;
+}
+/* Black, and the cyan of a screen. */
+:root[data-era='space'] {
+  --sea: #050b12; --shelf: #17566b; --coast: #7fe3f5; --line: #03070c;
+  --paper: #0b1620; --ink: #e2f1f5; --ink-soft: #86a3ae; --gold: #63d6ee;
+  --tint: #2c7f96; --mix: 24%; --lift: 0.03; --vivid: 1.45;
+  --relief: 0.55; --coast-o: 0.8;
+}
+
 :root {
-  --paper: #1a1d21;
-  --paper-deep: #24282c;
-  --sea: #0d161d;
-  --ink: #ecdfc4;
-  --ink-soft: #a89a80;
-  --rule: #6d6250aa;
-  --gold: #c9a44e;
+  --paper-deep: color-mix(in oklab, var(--paper), var(--ink) 6%);
+  --rule: color-mix(in srgb, var(--ink-soft) 45%, transparent);
 
   /* Muted pigments, far enough apart that neighbours never blur together; look.ts keeps
      neighbours on different ones. Land nobody claimed stays neutral. */
-  --hue-1: #8a7340;
-  --hue-2: #8c5442;
-  --hue-3: #64744f;
-  --hue-4: #4e6478;
-  --hue-5: #6e5068;
-  --hue-6: #6b5a44;
-  --hue-7: #4b6e68;
-  --hue-8: #84605a;
-  --hue-9: #77743f;
-  --hue-10: #5a5a7a;
-  --unclaimed: #34352f;
+  --hue-1: color-mix(in oklab, oklch(from #8a7340 calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-2: color-mix(in oklab, oklch(from #8c5442 calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-3: color-mix(in oklab, oklch(from #64744f calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-4: color-mix(in oklab, oklch(from #4e6478 calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-5: color-mix(in oklab, oklch(from #6e5068 calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-6: color-mix(in oklab, oklch(from #6b5a44 calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-7: color-mix(in oklab, oklch(from #4b6e68 calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-8: color-mix(in oklab, oklch(from #84605a calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-9: color-mix(in oklab, oklch(from #77743f calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --hue-10: color-mix(in oklab, oklch(from #5a5a7a calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
+  --unclaimed: color-mix(in oklab, oklch(from #34352f calc(l + var(--lift)) calc(c * var(--vivid)) h), var(--tint) var(--mix));
 
   /* On a dark map a glyph is light and its halo dark: the opposite of parchment. */
   --glyph: #e8dcc2;
@@ -33,7 +88,14 @@
   /* The detail panel's width. The year stamp steps aside by exactly this much, so the
      two are set from one place rather than drifting apart. */
   --panel-w: min(26rem, 90vw);
+
+  /* Named one by one: `all` leaves custom properties out. */
+  transition: 900ms ease;
+  transition-property: --sea, --shelf, --coast, --line, --paper, --ink, --ink-soft, --gold,
+    --hue-1, --hue-2, --hue-3, --hue-4, --hue-5, --hue-6, --hue-7, --hue-8, --hue-9, --hue-10,
+    --unclaimed;
 }
+@media (prefers-reduced-motion: reduce) { :root { transition: none; } }
 
 * { box-sizing: border-box; }
 
@@ -92,22 +154,24 @@ body {
   /* The header takes the realm's colour off the map, or red for a war or a battle. Same hue,
      fixed lightness and more chroma, so it is lively and the title stays readable on any. */
   --realm: var(--hue-4);
-  --band: oklch(from var(--realm) 0.42 calc(c * 1.7) h);
+  --band: oklch(from var(--realm) 0.42 min(c * 1.7, 0.085) h);
   --bright: oklch(from var(--realm) 0.8 calc(c * 1.5) h);
   --ink: #f6ecd6;
   --ink-soft: #c9bda3;
   --rule: #f6ecd626;
+  /* Fixed: an era's own accent can be green or red, which here mean gained and lost. */
   --gold: #f0c661;
+  --panel: oklch(from var(--shelf) 0.25 min(c, 0.03) h);
   position: absolute;
   top: 0; right: 0; bottom: 0;
   width: var(--panel-w);
   padding: 0 1.5rem 7rem;
   overflow-y: auto;
   color: var(--ink);
-  background: #14252e;
+  background: var(--panel);
   box-shadow: -4px 0 18px #00000055;
 }
-.panel.fighting { --realm: #8f4a43; }
+.panel.fighting { --realm: #8f4a43; --band: #851f1b; }
 .panel header {
   margin: 0 -1.5rem 1.2rem;
   padding: 1.6rem 3.2rem 1.2rem 1.5rem;
@@ -131,7 +195,7 @@ body {
   padding: 0.1rem 0.6rem; border-radius: 1rem;
   font-size: 0.8rem; font-variant-numeric: lining-nums; background: #f6ecd61f;
 }
-.panel .rank.top { background: var(--gold); color: #14252e; font-weight: 600; }
+.panel .rank.top { background: var(--gold); color: var(--panel); font-weight: 600; }
 .panel a { color: var(--gold); }
 .panel h2 { margin: 1.7rem 0 0.5rem; font-size: 1.15rem; font-weight: 600; color: var(--bright); }
 .panel .note { margin-top: 1rem; font-size: 0.85rem; color: var(--ink-soft); font-style: italic; }
@@ -181,7 +245,7 @@ body {
 
 .sea-label {
   text-anchor: middle;
-  fill: #4e6a66;
+  fill: color-mix(in oklab, var(--shelf), var(--ink-soft) 40%);
   fill-opacity: 0.85;
   font-style: italic;
 }
@@ -316,9 +380,12 @@ body {
   font-size: 4.2rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #ecdfc426;
+  text-align: right;
+  line-height: 1.1;
+  color: color-mix(in srgb, var(--ink) 15%, transparent);
   font-variant-numeric: tabular-nums;
 }
+.stamp span { display: block; font-size: 1.15rem; font-weight: 400; letter-spacing: 0; color: var(--gold); }
 
 /* An open panel covers the top-right corner the stamp sits in, so the year moves to the
    left of it rather than disappearing under it. */
@@ -392,12 +459,12 @@ body {
 .underlay, .overlay { pointer-events: none; }
 .underlay path, .overlay path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .graticule { stroke: #b9c7cf; stroke-opacity: 0.06; stroke-width: 0.5; }
-.shelf-wide { stroke: #2b4a58; stroke-width: 11; stroke-opacity: 0.18; }
-.shelf-near { stroke: #3d6273; stroke-width: 4; stroke-opacity: 0.35; }
-.relief { opacity: 0.85; }
-.overlay .faint { stroke: #0b0d10; stroke-width: 0.4; stroke-opacity: 0.4; }
-.overlay .crisp { stroke: #0b0d10; stroke-width: 1; stroke-opacity: 0.85; }
-.overlay .coast { stroke: #e9dcbf; stroke-width: 0.7; stroke-opacity: 0.55; }
+.shelf-wide { stroke: var(--shelf); stroke-width: 11; stroke-opacity: 0.18; }
+.shelf-near { stroke: var(--shelf); stroke-width: 4; stroke-opacity: 0.35; }
+.relief { opacity: var(--relief); }
+.overlay .faint { stroke: var(--line); stroke-width: 0.4; stroke-opacity: 0.4; }
+.overlay .crisp { stroke: var(--line); stroke-width: 1; stroke-opacity: 0.85; }
+.overlay .coast { stroke: var(--coast); stroke-width: 0.7; stroke-opacity: var(--coast-o); }
 
 /* --- the war replay ---------------------------------------------------
    One line per war, in one colour: it is the order of battles, not any side's march. */
@@ -420,7 +487,7 @@ body {
 .replay .town text { text-anchor: start; letter-spacing: 0.02em; }
 .panel .play {
   margin: 0.8rem 0 0.2rem; padding: 0.4rem 0.8rem;
-  font: inherit; font-size: 0.95rem; font-weight: 600; color: #14252e;
+  font: inherit; font-size: 0.95rem; font-weight: 600; color: var(--panel);
   background: var(--gold); border: 0; border-radius: 0.2rem; cursor: pointer;
 }
 .panel .play:hover { background: #ffdd8a; }

@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import type { RealmFeatures } from './borders.ts'
-import { lookOf } from './look.ts'
+import { ERAS, eraOf, lookOf } from './look.ts'
 
 /** A lon/lat box with a vertex every 0.05°, as the source's borders have. */
 function box(name: string, west: number, south: number, east: number, north: number) {
@@ -47,4 +48,32 @@ test('pieces of one realm never border each other', () => {
   const look = lookOf(realms(box('A', 0, 0, 1, 1), box('A', 1.02, 0, 2, 1)))
   assert.equal(length(look.crisp) + length(look.faint), 0)
   assert.equal(look.hue[0], look.hue[1])
+})
+
+test('each era starts in its own year and lasts until the next', () => {
+  const ids = [1500, 1699, 1700, 1800, 1879, 1880, 1944, 1945, 2026].map((year) => eraOf(year).id)
+  assert.deepEqual(ids, ['sail', 'sail', 'light', 'steam', 'steam', 'electric', 'electric', 'space', 'space'])
+})
+
+test('every era sets the same colours, and its text can be read', () => {
+  const css = readFileSync(new URL('./theme.css', import.meta.url), 'utf8')
+  const looks = ERAS.map(({ id }) => {
+    const block = css.match(new RegExp(`\\[data-era='${id}'\\]\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+    return new Map([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
+  })
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  for (const [i, look] of looks.entries()) {
+    assert.ok(look.size > 0, `${ERAS[i].id} has colours`)
+    assert.deepEqual([...look.keys()], [...looks[0].keys()], `${ERAS[i].id} sets what the others set`)
+    for (const text of ['--ink', '--ink-soft', '--gold']) {
+      const ratio = (light(look.get(text)!) + 0.05) / (light(look.get('--paper')!) + 0.05)
+      assert.ok(ratio >= 4.5, `${ERAS[i].id} ${text} on paper is ${ratio.toFixed(1)}`)
+    }
+  }
 })

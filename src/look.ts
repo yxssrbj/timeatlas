@@ -18,6 +18,17 @@ export type Look = {
 export const fillOf = (look: Look | undefined, i: number): string =>
   look && look.hue[i] >= 0 ? `var(--hue-${look.hue[i] + 1})` : 'var(--unclaimed)'
 
+/** The ages the map is dressed for, by the year each starts. Names and years are our own
+ *  choice of common labels, not data. The colours are in theme.css, under the same ids. */
+export const ERAS = [
+  { id: 'sail', name: 'Age of sail', from: 1500 },
+  { id: 'light', name: 'Enlightenment', from: 1700 },
+  { id: 'steam', name: 'Age of steam', from: 1800 },
+  { id: 'electric', name: 'Age of electricity', from: 1880 },
+  { id: 'space', name: 'Space and computers', from: 1945 },
+]
+export const eraOf = (year: number) => ERAS.filter((era) => era.from <= year).at(-1) ?? ERAS[0]
+
 export const HUES = 10
 /** Steradians, about 160,000 km²: a realm this big has a frontier, not a tribal edge. */
 const BIG = 0.004

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import SearchBar from './SearchBar'
 import WorldMap, { type RealmFeature } from './WorldMap'
 import { loadHoldings, loadProvinces, type Holdings, type ProvinceFeatures } from './provinces.ts'
@@ -29,7 +29,7 @@ import {
   type War,
 } from './conflicts'
 import { km2, reachOf } from './reach.ts'
-import { fillOf, lookOf } from './look.ts'
+import { eraOf, fillOf, lookOf } from './look.ts'
 import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
 import { CREDITS } from './figures.ts'
 import { loadCities, type City } from './cities.ts'
@@ -233,6 +233,12 @@ export default function App() {
     }
   }
 
+  const era = eraOf(year)
+  // On the page itself, so the body and every colour worked out from the era's follow it.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.era = era.id
+  }, [era.id])
+
   const shown = snapshots.length ? nearestSnapshot(year, snapshots) : null
   const look = useMemo(() => (loaded ? lookOf(loaded.features) : undefined), [loaded])
   const reach = useMemo(
@@ -398,6 +404,7 @@ export default function App() {
       {/* The year, big and faint in the corner, as the documentary maps carry it. */}
       <p className="stamp" aria-hidden="true">
         {year}
+        <span>{era.name}</span>
       </p>
 
       {hover && (
