@@ -28,6 +28,8 @@ so the two layers share one coast and keep islands such as Zealand that Historic
 leaves out (`npm run coast` refits what is there; land a layer misses goes to the nearest
 realm or province); the borders build also writes `public/borders/gains/`, the land each
 realm took since the survey before, which glows when the slider reaches a survey year;
+`npm run corrections` puts our sourced fixes back on the maps from 1920 on, which a fresh
+border download also gets;
 the war replays are narrated by the Kokoro voice. In development the dev server speaks
 each line live (once: `npm i --no-save kokoro-js`; without it the browser's own voice reads).
 A deployed site has no server, so before deploying, `npm run narration` records the lines
@@ -42,6 +44,9 @@ so they carry the same licence: anyone redistributing them, changed or not, must
 Chronas and share them under CC BY-SA 4.0 too. The borders come from
 [Historical Basemaps](https://github.com/aourednik/historical-basemaps), and the coastline and shaded
 relief from [Natural Earth](https://www.naturalearthdata.com), which is public domain. The
+independence dates are checked against Paul Hensel's
+[ICOW Colonial History](https://www.paulhensel.org/icowcol.html) 1.1 and the
+[Correlates of War](https://correlatesofwar.org) state list. The
 war narration is Wikipedia's text (CC BY-SA 4.0), so `public/narration/` carries that
 licence too, as does `public/battle-facts.json`; the narration is read by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The
 code is not covered by any of these.
@@ -58,6 +63,12 @@ Wikidata, a search box that takes a place, a person or a year, and a conflict la
 battle pins for the year on the slider, and the wars underway listed in the corner —
 hover one to light the realms that fought it, click it to see its battles joined by a line,
 and point at a battle to single it out or play them in order with narration.
+
+From 1918 on, names and rulers follow the year on the slider, not the nearest map: 1946 shows
+Mandatory Palestine under the United Kingdom, 1948 shows Israel. `src/status.ts` holds that
+table, and each entry with a ruler links the Wikipedia article it rests on. The borders
+themselves still come from the nearest survey, and most wartime occupations of 1939 to 1945
+aren't shown.
 
 The line is the order of the battles and nothing more: our sources don't say who attacked or
 which road an army took, so the map doesn't either. A realm lights only when its name is the

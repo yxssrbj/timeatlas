@@ -1,6 +1,6 @@
 # Status by year: who a country answered to in the year you picked
 
-Draft of 22 December 2026, waiting for approval. Nothing is built from it yet.
+Approved and built on 22 December 2026. What changed while building is at the end.
 
 ## Why
 
@@ -116,3 +116,16 @@ Each step is its own commit and leaves the app working.
 - Shapes can still be up to 17 years from the chosen year.
 - Small islands missing from the source, such as Singapore and Bahrain, stay missing.
 - Places neither dataset lists, such as Puerto Rico and Greenland, are not checked.
+
+## Changed while building
+
+- More map corrections than listed: "White Russia" on the 1930 map is the USSR, Switzerland
+  is named on 1994 and 2012, north Yemen is Yemen on 1920 and 1930, and Northern Ireland is in
+  the United Kingdom on every map.
+- Reach is added up for the chosen year, not once per survey: a 1945 total would be wrong for
+  1952. Britain falls from 16.2 million km² in 1946 to 11.1 million in 1949.
+- Occupied land counts towards its occupier's reach, and the panel says "ruled, protected or
+  occupied". Iceland doesn't count as Denmark's: they shared a king.
+- The glow compares names of the time, so India no longer glows as new land in 1942, and a
+  country that only changed its name doesn't glow.
+- Oman reads "protected by United Kingdom" until 1970, as its article does.

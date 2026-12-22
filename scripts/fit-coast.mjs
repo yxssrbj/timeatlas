@@ -7,7 +7,7 @@
 //
 //   node scripts/fit-coast.mjs <ne_50m_land.shp> <topojson>...   (run by scripts/fit-coast.sh)
 //
-// Fitting a file twice changes nothing, so it is safe to re-run after new borders.
+// Not safe on a file already fitted: a second run adds small islands (315,000 km² on 1938).
 import { readFileSync, writeFileSync } from 'node:fs'
 import mapshaper from 'mapshaper'
 import { feature } from 'topojson-client'
