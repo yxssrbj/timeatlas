@@ -2,7 +2,8 @@
 
 An interactive historical world map — drag a year, the borders redraw, hover a country for a
 quick peek, click for the full story. The colours change with the age you are in, from
-parchment in the age of sail to screen cyan today.
+parchment in the age of sail to screen cyan today. Icons mark 33 breakthroughs where they
+happened, from the first voyage around the world to money by phone.
 
 ![Dragging the map through the years, then replaying Napoleon's 1812 invasion of Russia](docs/demo.gif)
 

@@ -172,6 +172,7 @@ body {
   box-shadow: -4px 0 18px #00000055;
 }
 .panel.fighting { --realm: #8f4a43; --band: #851f1b; }
+.panel.found { --realm: var(--coast); }
 .panel header {
   margin: 0 -1.5rem 1.2rem;
   padding: 1.6rem 3.2rem 1.2rem 1.5rem;
@@ -262,9 +263,9 @@ body {
   border: 1px solid var(--rule);
   box-shadow: 0 2px 14px #00000026;
 }
-.years .read { display: flex; align-items: baseline; justify-content: space-between; }
+.years .read { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; }
 .years .year { font-size: 1.5rem; font-weight: 600; letter-spacing: 0.02em; }
-.years .note { font-size: 0.78rem; color: var(--ink-soft); }
+.years .note { flex: 1; min-width: max-content; font-size: 0.78rem; color: var(--ink-soft); }
 .years input { width: 100%; margin-top: 0.4rem; accent-color: var(--gold); }
 
 /* --- search ---------------------------------------------------------- */
@@ -441,7 +442,6 @@ body {
 .provinces.outlined .province { stroke: #0d0b0799; stroke-width: 0.4px; }
 
 .years .layer {
-  margin-left: 0.8rem;
   padding: 0.12rem 0.5rem;
   font: inherit;
   font-size: 0.74rem;
@@ -465,6 +465,19 @@ body {
 .overlay .faint { stroke: var(--line); stroke-width: 0.4; stroke-opacity: 0.4; }
 .overlay .crisp { stroke: var(--line); stroke-width: 1; stroke-opacity: 0.85; }
 .overlay .coast { stroke: var(--coast); stroke-width: 0.7; stroke-opacity: var(--coast-o); }
+
+/* --- breakthroughs -----------------------------------------------------
+   Icons in the era's own accent, which fade in at their year and out with their era. */
+.find { opacity: 0; visibility: hidden; cursor: pointer; transition: opacity 500ms ease, visibility 500ms; }
+.find.on { opacity: 1; visibility: visible; }
+.find line { stroke: var(--gold); pointer-events: none; }
+.find circle { fill: var(--paper); stroke: var(--gold); }
+.find .spot { fill: var(--gold); stroke: none; }
+.find path { fill: none; stroke: var(--gold); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.find:is(:hover, :focus-visible, .lit) circle { fill: var(--gold); }
+.find:is(:hover, :focus-visible, .lit) path { stroke: var(--paper); }
+.find:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) { .find { transition: none; } }
 
 /* --- the war replay ---------------------------------------------------
    One line per war, in one colour: it is the order of battles, not any side's march. */

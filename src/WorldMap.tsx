@@ -9,7 +9,8 @@ import { SEAS } from './seas'
 import Replay from './Replay.tsx'
 import { campaign } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
-import { fillOf, type Look } from './look.ts'
+import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
+import { eraOf, ERAS, fillOf, type Look } from './look.ts'
 import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
@@ -60,6 +61,11 @@ type Props = {
   holdings: Holdings | undefined
   /** The surveyed year the provinces are coloured for — not the year on the slider. */
   snapshot: number | null
+  /** Whether to show the breakthroughs, and the one whose card is open. */
+  findsOn: boolean
+  found: Breakthrough | null
+  onFindHover: (find: Breakthrough | null, at: { x: number; y: number }) => void
+  onFindPick: (find: Breakthrough) => void
   onBattleHover: (battle: Battle | null, at: { x: number; y: number }) => void
   onBattlePick: (battle: Battle) => void
   /** `ruler` is who held the province under the pointer, when the province layer is on. */
@@ -96,6 +102,10 @@ export default function WorldMap({
   narrate,
   onCaption,
   onSelect,
+  findsOn,
+  found,
+  onFindHover,
+  onFindPick,
   onBattleHover,
   onBattlePick,
 }: Props) {
@@ -255,6 +265,19 @@ export default function WorldMap({
   const k = transform.k
   // The whole group is scaled, so divide to keep type the same size on screen.
   const type = (size: number) => size / k
+  /** Each breakthrough's icon stands above its place on a stem. A whole era is laid out at
+   *  once, so icons already on the map don't shift as later ones appear. */
+  const finds = useMemo(
+    () =>
+      ERAS.flatMap((era) => {
+        const own = BREAKTHROUGHS.filter((find) => eraOf(find.year) === era)
+        const spots = own.flatMap((find) => (projection?.(find.at) ? [projection(find.at)!] : []))
+        const icons = spread(spots.map(([x, y]) => [x * k, y * k - 24]), 28)
+        return spots.map((spot, i) => ({ find: own[i], spot, icon: [icons[i][0] / k, icons[i][1] / k] }))
+      }),
+    [projection, k],
+  )
+
   const seaDepth = k < 1.8 ? 1 : k < 3.5 ? 2 : 3
 
   /** Greedy placement: seas first, then the biggest realms, dropping anything that
@@ -431,6 +454,36 @@ export default function WorldMap({
                 >
                   {label.text}
                 </text>
+              ))}
+            </g>
+
+            {/* All are drawn, and only those reached are shown, so they can fade both ways. */}
+            <g className="finds">
+              {finds.map(({ find, spot, icon }) => (
+                <g
+                  key={find.name}
+                  className={`find${findsOn && reached(find, year) ? ' on' : ''}${find === found ? ' lit' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${find.name}, ${find.year}, ${find.place}`}
+                  onMouseMove={(e) => onFindHover(find, { x: e.clientX, y: e.clientY })}
+                  onMouseLeave={() => onFindHover(null, { x: 0, y: 0 })}
+                  onClick={() => onFindPick(find)}
+                  onKeyDown={(e) => e.key === 'Enter' && onFindPick(find)}
+                >
+                  <line x1={spot[0]} y1={spot[1]} x2={icon[0]} y2={icon[1]} strokeWidth={type(1.2)} />
+                  <circle className="spot" cx={spot[0]} cy={spot[1]} r={type(2.2)} />
+                  <circle cx={icon[0]} cy={icon[1]} r={type(13)} strokeWidth={type(1.4)} />
+                  <svg
+                    x={icon[0] - type(8.5)}
+                    y={icon[1] - type(8.5)}
+                    width={type(17)}
+                    height={type(17)}
+                    viewBox="0 0 24 24"
+                  >
+                    <path d={find.icon} />
+                  </svg>
+                </g>
               ))}
             </g>
           </g>

@@ -29,6 +29,7 @@ import {
   type War,
 } from './conflicts'
 import { km2, reachOf } from './reach.ts'
+import type { Breakthrough } from './breakthroughs.ts'
 import { eraOf, fillOf, lookOf } from './look.ts'
 import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
 import { CREDITS } from './figures.ts'
@@ -115,6 +116,8 @@ export default function App() {
   const [facts, setFacts] = useState<Record<string, Facts>>({})
   const [chosenWar, setChosenWar] = useState<War | null>(null)
   const [story, setStory] = useState<string | null | undefined>(undefined)
+  const [found, setFound] = useState<Breakthrough | null>(null)
+  const [findsOn, setFindsOn] = useState(true)
   const [warHover, setWarHover] = useState<War | null>(null)
   // The chosen war being played aloud from its panel, and the line being read.
   const [narrating, setNarrating] = useState(false)
@@ -191,6 +194,9 @@ export default function App() {
     if (!loaded || !wanted || loaded.year !== wanted.year) return
     const match = biggestNamed(loaded.features, wanted.name)
     if (match) {
+      setBattle(null)
+      setChosenWar(null)
+      setFound(null)
       setSelected(match)
       setFocus(match)
     }
@@ -325,7 +331,7 @@ export default function App() {
   }, [provincesOn, provinces])
 
   return (
-    <div className={battle || chosenWar || selected ? 'app reading' : 'app'}>
+    <div className={battle || chosenWar || selected || found ? 'app reading' : 'app'}>
       <SearchBar
         index={names}
         year={year}
@@ -374,7 +380,20 @@ export default function App() {
         onSelect={(realm) => {
           setBattle(null)
           setChosenWar(null)
+          setFound(null)
           setSelected(realm)
+        }}
+        // A chosen war has the map to itself.
+        findsOn={findsOn && !chosenWar}
+        found={found}
+        onFindHover={(find, at) =>
+          setHover(find ? { title: find.name, note: `${find.year} · ${find.place}`, ...at } : null)
+        }
+        onFindPick={(find) => {
+          setSelected(null)
+          setBattle(null)
+          setHover(null)
+          setFound(find)
         }}
         narrate={narrating}
         onCaption={setCaption}
@@ -394,6 +413,7 @@ export default function App() {
         }
         onBattlePick={(hit) => {
           setSelected(null)
+          setFound(null)
           setHover(null)
           // A battle on the war's own line keeps the war, and its line, behind the card.
           if (!stops.includes(hit)) setChosenWar(null)
@@ -474,6 +494,35 @@ export default function App() {
               </a>
               {facts[battle.id] && ' and Wikipedia’s fact box, which doesn’t say who attacked'}, read
               automatically.
+            </p>
+          </div>
+        </aside>
+      )}
+
+      {found && (
+        <aside className="panel found">
+          <button className="close" onClick={() => setFound(null)} aria-label="Close">
+            ×
+          </button>
+          <header>
+            <h1>{found.name}</h1>
+            <p className="sub">
+              {found.year} · {found.place}
+            </p>
+          </header>
+          <div className="story">
+            <p>{found.story}</p>
+            {found.pin && <p className="note">{found.pin}</p>}
+            <p className="caveat">
+              The pin says where this happened, not who had it afterwards. Source:{' '}
+              <a
+                href={`https://en.wikipedia.org/wiki/${encodeURIComponent(found.article)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Wikipedia
+              </a>
+              , read on 22 December 2026.
             </p>
           </div>
         </aside>
@@ -596,6 +645,7 @@ export default function App() {
                 onClick={() => {
                   setSelected(null)
                   setBattle(null)
+                  setFound(null)
                   setChosenWar(war)
                 }}
               >
@@ -776,6 +826,9 @@ export default function App() {
                 ? 'borders surveyed this year'
                 : `nearest survey: ${shown}`}
           </span>
+          <button className="layer" aria-pressed={findsOn} onClick={() => setFindsOn((on) => !on)}>
+            Breakthroughs
+          </button>
           <button
             className="layer"
             aria-pressed={provincesOn}
