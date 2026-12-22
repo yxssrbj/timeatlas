@@ -13,8 +13,13 @@ export type Realm = {
 }
 export type RealmFeatures = FeatureCollection<Geometry, Realm>
 
-/** One realm and the snapshot years it appears in (see scripts/build-names.mjs). */
-export type RealmName = { name: string; years: number[] }
+/** One realm, the snapshot years it appears in, and by year its [home km², km² with the
+ *  realms that answer to it, how many answer to it] (see scripts/build-names.mjs). */
+export type RealmName = {
+  name: string
+  years: number[]
+  reach?: Record<number, [home: number, whole: number, subjects: number]>
+}
 
 let names: Promise<RealmName[]> | undefined
 export const realmNames = (): Promise<RealmName[]> =>

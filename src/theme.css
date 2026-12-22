@@ -107,6 +107,8 @@ body {
 }
 .panel dt { margin-top: 0.9rem; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .panel dd { margin: 0.15rem 0 0; }
+.panel .reach { margin: 0; }
+.panel .reach dt { margin-top: 0.5rem; }
 .panel a { color: var(--gold); }
 .panel h2 {
   margin: 1.4rem 0 0.5rem;

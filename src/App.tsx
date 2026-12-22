@@ -23,6 +23,7 @@ import {
   type Conflicts,
   type War,
 } from './conflicts'
+import { km2, reachOf } from './reach.ts'
 import { bestRealmFor, nearestYear, placePerson, type Suggestion } from './search'
 import { CREDITS } from './figures.ts'
 import { loadCities, type City } from './cities.ts'
@@ -171,6 +172,13 @@ export default function App() {
   }
 
   const shown = snapshots.length ? nearestSnapshot(year, snapshots) : null
+  const reach = useMemo(
+    () =>
+      selected && shown !== null
+        ? reachOf(names, selected.properties.NAME, shown, snapshots)
+        : undefined,
+    [names, selected, shown, snapshots],
+  )
 
   useEffect(() => {
     if (shown === null) return
@@ -480,6 +488,45 @@ export default function App() {
               <dt>Answered to</dt>
               <dd>{selected.properties.SUBJECTO}</dd>
             </dl>
+          )}
+
+          {reach && (
+            <>
+              <h2>Reach</h2>
+              <dl className="reach">
+                <dt>Home land</dt>
+                <dd>
+                  {km2(reach.home)}, no. {reach.homeRank} of {reach.realms} on the map
+                </dd>
+                {reach.empire && (
+                  <>
+                    <dt>With those who answer to it</dt>
+                    <dd>
+                      {km2(reach.empire.whole)} across {reach.empire.subjects} more{' '}
+                      {reach.empire.subjects === 1 ? 'realm' : 'realms'}, no. {reach.empire.rank} of{' '}
+                      {reach.empire.rulers} that rule others
+                    </dd>
+                  </>
+                )}
+                {reach.since && (
+                  <>
+                    <dt>Home land since {reach.since.year}</dt>
+                    <dd>
+                      {reach.since.change === undefined
+                        ? 'New: no realm by this name on that map'
+                        : reach.since.change === 0
+                          ? 'About the same'
+                          : `${reach.since.change > 0 ? '+' : '−'}${km2(Math.abs(reach.since.change))}`}
+                    </dd>
+                  </>
+                )}
+              </dl>
+              <p className="caveat">
+                Measured from the borders on this map.
+                {reach.empire &&
+                  ' They don’t mark every colony as one, so the total with subjects can run low.'}
+              </p>
+            </>
           )}
 
           {failed && <p className="note">Couldn't reach Wikipedia just now.</p>}
