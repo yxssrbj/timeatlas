@@ -21,7 +21,6 @@ const SAME = [
   ['Denmark-Norway', 'Denmark', 'Danemark'],
   ['Austrian Empire', 'Austria', 'Habsburg Austria'],
   ['Russian Empire', 'Russia'],
-  ['USSR', 'White Russia'], // 1930 draws the whole Soviet Union under this name
   ['Sardinia-Piedmont', 'Savoy-Piedmont'],
   ['North German Confederation', 'Germany'],
   ['Kingdom of Italy', 'Italy'],

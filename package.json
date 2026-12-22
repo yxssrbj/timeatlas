@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "borders": "./scripts/fetch-borders.sh",
     "coast": "./scripts/fit-coast.sh && node scripts/build-gains.mjs",
+    "corrections": "./scripts/correct-maps.sh && node scripts/build-names.mjs && node scripts/build-gains.mjs",
     "check": "tsc --noEmit",
     "test": "node --test src/*.test.ts scripts/*.test.mjs",
     "conflicts": "node scripts/build-conflicts.mjs && node scripts/build-battle-facts.mjs",
