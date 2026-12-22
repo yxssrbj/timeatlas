@@ -20,6 +20,10 @@ Wikidata item each realm name is, so the detail panel never has to guess from th
 `npm run provinces` rebuilds `public/provinces.json` and `public/rulers.json`, the province
 shapes and who held each one in each snapshot year; `npm run relief` rebuilds
 `public/relief.png`, the shaded mountains under the realm colours (macOS: it uses `sips`);
+both border and province builds end by fitting their shapes to Natural Earth's coastline,
+so the two layers share one coast and keep islands such as Zealand that Historical Basemaps
+leaves out (`npm run coast` refits what is there; land a layer misses goes to the nearest
+realm or province);
 the war replays are narrated by the Kokoro voice. In development the dev server speaks
 each line live (once: `npm i --no-save kokoro-js`; without it the browser's own voice reads).
 A deployed site has no server, so before deploying, `npm run narration` records the lines
@@ -32,7 +36,7 @@ The province shapes and their rulers come from [Chronas](https://chronas.org) an
 **CC BY-SA 4.0**. `public/provinces.json` and `public/rulers.json` are built from that data,
 so they carry the same licence: anyone redistributing them, changed or not, must credit
 Chronas and share them under CC BY-SA 4.0 too. The borders come from
-[Historical Basemaps](https://github.com/aourednik/historical-basemaps), and the shaded
+[Historical Basemaps](https://github.com/aourednik/historical-basemaps), and the coastline and shaded
 relief from [Natural Earth](https://www.naturalearthdata.com), which is public domain. The
 war narration is Wikipedia's text (CC BY-SA 4.0), so `public/narration/` carries that
 licence too; it is read by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The

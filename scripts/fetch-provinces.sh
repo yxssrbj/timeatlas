@@ -21,5 +21,6 @@ npx -y mapshaper -i "$TMP/provinces.geojson" \
   -filter-fields name \
   -o format=topojson "$OUT/provinces.json" >/dev/null
 
+"$(dirname "$0")/fit-coast.sh" "$OUT/provinces.json"
 node "$(dirname "$0")/build-rulers.mjs"
 echo "done → $OUT/provinces.json, $OUT/rulers.json"

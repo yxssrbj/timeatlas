@@ -20,6 +20,7 @@ for y in "${YEARS[@]}"; do
     -o format=topojson "$OUT/$y.json" >/dev/null
 done
 
+"$(dirname "$0")/fit-coast.sh" "$OUT"/[0-9]*.json
 printf '%s\n' "${YEARS[@]}" | python3 -c "import sys,json;print(json.dumps([int(l) for l in sys.stdin]))" > "$OUT/index.json"
 node "$(dirname "$0")/build-names.mjs"
 echo "done → $OUT"
