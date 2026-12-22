@@ -4,10 +4,12 @@ import WorldMap, { type RealmFeature } from './WorldMap'
 import { loadHoldings, loadProvinces, type Holdings, type ProvinceFeatures } from './provinces.ts'
 import {
   biggestNamed,
+  loadGains,
   loadSnapshot,
   nearestSnapshot,
   realmNames,
   snapshotYears,
+  type Gain,
   type RealmFeatures,
   type RealmName,
 } from './borders'
@@ -40,7 +42,7 @@ const LAST = new Date().getFullYear()
 export default function App() {
   const [year, setYear] = useState(1700)
   const [snapshots, setSnapshots] = useState<number[]>([])
-  const [loaded, setLoaded] = useState<{ year: number; features: RealmFeatures }>()
+  const [loaded, setLoaded] = useState<{ year: number; features: RealmFeatures; gains: Gain[] }>()
   const [hover, setHover] = useState<{ title: string; note?: string; x: number; y: number } | null>(
     null,
   )
@@ -71,19 +73,6 @@ export default function App() {
     loadConflicts().then(setConflicts).catch(() => {})
     loadCities().then(setCities).catch(() => {})
   }, [])
-
-  /** What is new on the map since the survey before this one. The names file already says
-   *  which years hold each realm, so this costs no extra request. */
-  const grown = useMemo(() => {
-    if (!loaded || !names.length) return new Set<string>()
-    const before = [...snapshots].filter((y) => y < loaded.year).pop()
-    if (!before) return new Set<string>()
-    return new Set(
-      names
-        .filter((n) => n.years.includes(loaded.year) && !n.years.includes(before))
-        .map((n) => n.name),
-    )
-  }, [loaded, names, snapshots])
 
   const fought = useMemo(() => battlesIn(conflicts.battles, year), [conflicts, year])
   const warring = useMemo(() => warsIn(conflicts.wars, year), [conflicts, year])
@@ -188,8 +177,8 @@ export default function App() {
     let current = true
     // The old selection belongs to the old snapshot's geometry, so drop it.
     setSelected(null)
-    loadSnapshot(shown).then((f) => {
-      if (current) setLoaded({ year: shown, features: f })
+    Promise.all([loadSnapshot(shown), loadGains(shown)]).then(([features, gains]) => {
+      if (current) setLoaded({ year: shown, features, gains })
     })
     return () => {
       current = false
@@ -279,7 +268,8 @@ export default function App() {
         year={year}
         warId={litWar?.id}
         cities={cities}
-        grown={grown}
+        gains={loaded?.gains ?? []}
+        gainsYear={loaded?.year}
         provinces={provincesOn ? provinces : undefined}
         holdings={holdings}
         snapshot={shown}

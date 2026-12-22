@@ -313,14 +313,23 @@ body {
   .stamp { transition: none; }
 }
 
-/* A realm that was not there at the last survey rises into its colour, so you can see
-   where the map grew when the slider crosses a survey year. */
-@keyframes rising {
-  from { fill-opacity: 0.08; stroke-opacity: 0; }
-  60% { fill-opacity: 0.95; }
-  to { fill-opacity: 1; stroke-opacity: 0; }
+/* Land a realm took since the survey before flares up and fades back into the realm's
+   colour, so you see where the map changed when the slider crosses a survey year. */
+@keyframes gained {
+  from { fill-opacity: 0.75; stroke-opacity: 0.9; }
+  to { fill-opacity: 0; stroke-opacity: 0; }
 }
-.realm.grown { animation: rising 1.6s ease-out; }
+.gain {
+  fill: #f2d98a;
+  stroke: #f2d98a;
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+  fill-opacity: 0;
+  stroke-opacity: 0;
+  pointer-events: none;
+  animation: gained 2.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) { .gain { animation: none; } }
 
 /* Belligerents in the war panel; the ones the map can draw are marked. */
 .sides { list-style: none; margin: 0 0 0.9rem; padding: 0; }

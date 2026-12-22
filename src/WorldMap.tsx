@@ -3,7 +3,7 @@ import { geoBounds, geoCentroid, geoContains, geoGraticule10, geoNaturalEarth1, 
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
-import type { Realm, RealmFeatures } from './borders'
+import type { Gain, Realm, RealmFeatures } from './borders'
 import type { Battle } from './conflicts'
 import { SEAS } from './seas'
 import Replay from './Replay.tsx'
@@ -47,8 +47,9 @@ type Props = {
   /** The lit war, so the map can show its own battles and the road between them. */
   warId: string | undefined
   cities: City[]
-  /** Realms that were not on the map at the last survey, so their gain can be shown. */
-  grown: Set<string>
+  /** Land taken since the survey before, glowing once when the survey comes up. */
+  gains: Gain[]
+  gainsYear: number | undefined
   /** The province layer, loaded only once someone turns it on. */
   provinces: ProvinceFeatures | undefined
   holdings: Holdings | undefined
@@ -77,7 +78,8 @@ export default function WorldMap({
   year,
   warId,
   cities,
-  grown,
+  gains,
+  gainsYear,
   provinces,
   holdings,
   snapshot,
@@ -343,7 +345,7 @@ export default function WorldMap({
                 key={`${realm.properties.NAME}-${i}`}
                 className={`realm${realm === selected ? ' selected' : ''}${
                   atWar.has(realm.properties.NAME) ? ' at-war' : ''
-                }${grown.has(realm.properties.NAME) ? ' grown' : ''}`}
+                }`}
                 fill={look && look.hue[i] >= 0 ? `var(--hue-${look.hue[i] + 1})` : 'var(--unclaimed)'}
                 d={path(realm) ?? undefined}
                 onMouseMove={(e) =>
@@ -354,6 +356,12 @@ export default function WorldMap({
               />
             ))}
 
+            {/* Keyed by year so the glow plays again each time a survey comes up. */}
+            <g className="gains" key={gainsYear}>
+              {gains.map((gain, i) => (
+                <path key={i} className="gain" d={path(gain) ?? undefined} />
+              ))}
+            </g>
             {ground && (
               <g className="overlay">
                 <image className="relief" href="relief.png" preserveAspectRatio="none" {...ground.relief} />

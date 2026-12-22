@@ -87,3 +87,13 @@ export function loadSnapshot(year: number): Promise<RealmFeatures> {
   }
   return pending
 }
+
+/** Land each realm took since the survey before this one (scripts/build-gains.mjs). */
+export type Gain = Feature<Geometry, { NAME: string; km2: number }>
+
+/** The gains are a flourish: if they fail to load, the map just doesn't glow. */
+export const loadGains = (year: number): Promise<Gain[]> =>
+  fetch(`borders/gains/${year}.json`)
+    .then((r) => r.json())
+    .then((topo) => (feature(topo, topo.objects[Object.keys(topo.objects)[0]]) as unknown as FeatureCollection<Geometry, Gain['properties']>).features)
+    .catch(() => [])

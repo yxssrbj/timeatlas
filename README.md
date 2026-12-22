@@ -23,7 +23,8 @@ shapes and who held each one in each snapshot year; `npm run relief` rebuilds
 both border and province builds end by fitting their shapes to Natural Earth's coastline,
 so the two layers share one coast and keep islands such as Zealand that Historical Basemaps
 leaves out (`npm run coast` refits what is there; land a layer misses goes to the nearest
-realm or province);
+realm or province); the borders build also writes `public/borders/gains/`, the land each
+realm took since the survey before, which glows when the slider reaches a survey year;
 the war replays are narrated by the Kokoro voice. In development the dev server speaks
 each line live (once: `npm i --no-save kokoro-js`; without it the browser's own voice reads).
 A deployed site has no server, so before deploying, `npm run narration` records the lines
