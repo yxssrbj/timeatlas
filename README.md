@@ -66,10 +66,14 @@ code is not covered by any of these.
 Everything planned for v1 is in: the map with country and sea labels, the year slider
 (1500 → today, nearest snapshot shown in between), hover cards, pan and zoom, a detail
 panel that pulls its summary from Wikipedia and its rulers, portraits and events from
-Wikidata, a search box that takes a place, a person or a year, and a conflict layer:
+Wikidata, a search box, and a conflict layer:
 battle pins for the year on the slider, and the wars underway listed in the corner —
 hover one to light the realms that fought it, click it to see its battles joined by a line,
 and point at a battle to single it out or play them in order with narration.
+
+The search box finds what the map itself holds: places, wars, battles, cities, breakthroughs
+and years. People come from Wikidata, and are put where and when they were born (or died, if
+the map starts after that), only when it records one place and one year.
 
 From 1918 on, names and rulers follow the year on the slider, not the nearest map: 1946 shows
 Mandatory Palestine under the United Kingdom, 1948 shows Israel. `src/status.ts` holds that

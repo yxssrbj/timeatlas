@@ -328,6 +328,15 @@ body {
   font-size: 0.78rem; font-style: italic; color: var(--ink-soft);
 }
 
+.hits .aside { justify-content: flex-start; font-size: 0.78rem; font-style: italic; color: var(--ink-soft); cursor: default; }
+
+.pin { pointer-events: none; }
+.pin circle { fill: #d8b864; stroke: var(--ink); stroke-width: 1.4; }
+.pin text {
+  font-family: var(--serif); font-size: 13px; font-weight: 600;
+  fill: var(--ink); stroke: var(--halo); stroke-width: 3; paint-order: stroke;
+}
+
 /* --- battles and wars ------------------------------------------------ */
 
 .battle {

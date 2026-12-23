@@ -1,42 +1,57 @@
 import { useEffect, useRef, useState } from 'react'
-import { matchRealms, searchEntities, yearSuggestion, type Findable, type Suggestion } from './search'
+import { match, searchPeople, yearSuggestion, type Entry, type Suggestion } from './search'
 
 type Props = {
-  index: Findable[]
+  index: Entry[]
   year: number
   lastYear: number
   busy: boolean
   missed: string | null
+  /** Why the map is where it is, when that takes saying. */
+  note: string | undefined
   onPick: (hit: Suggestion) => void
 }
 
-export default function SearchBar({ index, year, lastYear, busy, missed, onPick }: Props) {
+export default function SearchBar({ index, year, lastYear, busy, missed, note, onPick }: Props) {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<Suggestion[]>([])
   const [active, setActive] = useState(0)
   const [open, setOpen] = useState(false)
+  /** Where the search for people stands, so an empty list says why it is empty. */
+  const [people, setPeople] = useState<'idle' | 'asking' | 'failed'>('idle')
   const boxRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const q = query.trim()
     setActive(0)
+    setPeople('idle')
     if (!q) {
       setHits([])
       return
     }
     const year_hit = yearSuggestion(q, lastYear)
-    const local: Suggestion[] = [...(year_hit ? [year_hit] : []), ...matchRealms(index, q, year)]
+    const local: Suggestion[] = [...(year_hit ? [year_hit] : []), ...match(index, q, year)]
     setHits(local)
-    if (q.length < 3) return
-    // People and anything else live on Wikidata, so that lookup waits for a pause in typing.
+    // Nobody is called 1815, and Wikidata turns away those who ask too often.
+    if (q.length < 3 || /^\d+$/.test(q)) return
+    setPeople('asking')
+    let current = true
     const timer = setTimeout(() => {
-      searchEntities(q)
-        .then((people) =>
-          setHits([...local, ...people.filter((p) => !local.some((l) => l.label === p.label))]),
-        )
-        .catch(() => {})
-    }, 220)
-    return () => clearTimeout(timer)
+      searchPeople(q)
+        .then((found) => {
+          if (!current) return
+          setHits([...local, ...found])
+          setPeople('idle')
+        })
+        .catch((error) => {
+          console.error('No people:', error)
+          if (current) setPeople('failed')
+        })
+    }, 350)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
   }, [query, index, year, lastYear])
 
   useEffect(() => {
@@ -72,7 +87,7 @@ export default function SearchBar({ index, year, lastYear, busy, missed, onPick 
     <div className="search" ref={boxRef}>
       <input
         value={query}
-        placeholder="A place, a person, a year…"
+        placeholder="A place, battle, person or year…"
         aria-label="Search"
         onChange={(e) => {
           setQuery(e.target.value)
@@ -83,8 +98,8 @@ export default function SearchBar({ index, year, lastYear, busy, missed, onPick 
       />
       {busy && <span className="working">looking…</span>}
       {/* Outside the dropdown: a miss has to be readable after the list has closed. */}
-      {missed && !busy && <p className="miss">{missed}</p>}
-      {open && hits.length > 0 && (
+      {(missed ?? note) && !busy && <p className="miss">{missed ?? note}</p>}
+      {open && query.trim().length > 1 && (
         <ul className="hits">
           {hits.map((hit, i) => (
             <li
@@ -100,6 +115,9 @@ export default function SearchBar({ index, year, lastYear, busy, missed, onPick 
               <span className="why">{hit.note}</span>
             </li>
           ))}
+          {people === 'asking' && <li className="aside">Looking for people…</li>}
+          {people === 'failed' && <li className="aside">Couldn’t search for people just now.</li>}
+          {people === 'idle' && !hits.length && <li className="aside">Nothing found by that name.</li>}
         </ul>
       )}
     </div>

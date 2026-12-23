@@ -7,6 +7,7 @@ import {
   loadGains,
   loadSnapshot,
   nearestSnapshot,
+  realmAt,
   realmNames,
   snapshotYears,
   type Gain,
@@ -30,9 +31,9 @@ import {
 } from './conflicts'
 import { km2, reachOf } from './reach.ts'
 import { landSince, loadTransfers, type Transfers } from './transfers.ts'
-import type { Breakthrough } from './breakthroughs.ts'
+import { BREAKTHROUGHS, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, fillOf, lookOf } from './look.ts'
-import { bestRealmFor, findable, keyAt, nearestYear, placePerson, type Suggestion } from './search'
+import { findable, lookup, placePerson, type Spot, type Suggestion } from './search'
 import { statusOf, type Status } from './status.ts'
 import { CREDITS } from './figures.ts'
 import { loadCities, type City } from './cities.ts'
@@ -61,11 +62,11 @@ const Rank = ({ place, of, among }: { place: number; of: number; among: string }
 const listed = (names: string[]) => new Intl.ListFormat('en').format(names)
 const rulerLine = ({ under, how }: Status) => (under.length ? `${how} ${listed(under)}` : undefined)
 
-/** Something for the map to zoom to: the area these battles cover. */
-const around = (battles: Battle[]): RealmFeature => ({
+/** Something for the map to zoom to: the area these places cover. */
+const around = (places: { lon: number; lat: number }[]): RealmFeature => ({
   type: 'Feature',
   properties: { NAME: '', SUBJECTO: '', wikipedia: '' },
-  geometry: { type: 'MultiPoint', coordinates: battles.map((b) => [b.lon, b.lat]) },
+  geometry: { type: 'MultiPoint', coordinates: places.map((p) => [p.lon, p.lat]) },
 })
 
 /** The panel tells a realm's biggest transfers of land: Britain has 45 between two surveys. */
@@ -116,8 +117,11 @@ export default function App() {
   const [failed, setFailed] = useState(false)
   const [names, setNames] = useState<RealmName[]>([])
   const [transfers, setTransfers] = useState<Transfers>()
-  /** A realm the search is waiting to select, once its snapshot has loaded. */
-  const [wanted, setWanted] = useState<{ name: string; year: number } | null>(null)
+  /** What the search is waiting to select once its snapshot has loaded: a realm by name, or
+   *  the one drawn at a spot. */
+  const [wanted, setWanted] = useState<{ year: number; name: string } | Spot | null>(null)
+  /** The city or birthplace searched for, pinned while the map is on that year. */
+  const [spot, setSpot] = useState<Spot | null>(null)
   const [focus, setFocus] = useState<RealmFeature | null>(null)
   const [looking, setLooking] = useState(false)
   const [missed, setMissed] = useState<string | null>(null)
@@ -136,10 +140,10 @@ export default function App() {
 
   useEffect(() => {
     snapshotYears().then(setSnapshots)
-    realmNames().then(setNames).catch(() => {})
+    realmNames().then(setNames).catch((error) => console.error('No realm names:', error))
     loadTransfers().then(setTransfers).catch((error) => console.error('No land transfers:', error))
-    loadConflicts().then(setConflicts).catch(() => {})
-    loadCities().then(setCities).catch(() => {})
+    loadConflicts().then(setConflicts).catch((error) => console.error('No battles or wars:', error))
+    loadCities().then(setCities).catch((error) => console.error('No cities:', error))
   }, [])
 
   const fought = useMemo(() => battlesIn(conflicts.battles, year), [conflicts, year])
@@ -203,48 +207,76 @@ export default function App() {
   // until then `loaded` still holds the year we came from.
   useEffect(() => {
     if (!loaded || !wanted || loaded.year !== nearestSnapshot(wanted.year, snapshots)) return
-    const match = biggestNamed(loaded.features, wanted.name)
-    if (match) {
-      setBattle(null)
-      setChosenWar(null)
-      setFound(null)
-      setSelected(match)
-      setFocus(match)
-    }
+    const match =
+      'lon' in wanted
+        ? realmAt(loaded.features, wanted.lon, wanted.lat)
+        : biggestNamed(loaded.features, wanted.name)
+    if (match) setSelected(match)
+    if ('lon' in wanted) setFocus(around([wanted]))
+    else if (match) setFocus(match)
     setWanted(null)
   }, [loaded, wanted, snapshots])
 
   const index = useMemo(
-    () => (names.length && snapshots.length ? findable(names, snapshots, LAST) : []),
-    [names, snapshots],
+    () =>
+      lookup({
+        realms: names.length && snapshots.length ? findable(names, snapshots, LAST) : [],
+        battles: conflicts.battles,
+        wars: conflicts.wars,
+        cities,
+        finds: BREAKTHROUGHS,
+      }),
+    [names, snapshots, conflicts, cities],
   )
+
+  /** Closes whatever is open, so that one thing at a time has the panel. */
+  const clear = () => {
+    setSelected(null)
+    setBattle(null)
+    setChosenWar(null)
+    setFound(null)
+    setSpot(null)
+    setHover(null)
+    setNarrating(false)
+    setCaption(null)
+  }
+
+  const goTo = (place: Spot) => {
+    clear()
+    setYear(place.year)
+    setSpot(place)
+    setWanted(place)
+  }
 
   const pick = async (hit: Suggestion) => {
     setMissed(null)
     if (hit.kind === 'year') return setYear(hit.year)
-    if (hit.kind === 'realm') {
+    if (hit.kind === 'city') return goTo({ ...hit.city, year: hit.year })
+    if (hit.kind !== 'person') {
+      clear()
       setYear(hit.year)
-      setWanted({ name: hit.name, year: hit.year })
-      return
-    }
-    // The pick may itself be a place the map draws, in which case there's nothing to ask.
-    const itself = bestRealmFor(hit.label, index)
-    if (itself) {
-      const when = nearestYear(itself.years, year)
-      setYear(when)
-      setWanted({ name: keyAt(itself, when), year: when })
+      if (hit.kind === 'realm') setWanted({ name: hit.name, year: hit.year })
+      // Its battles bring it into view, where it has any.
+      if (hit.kind === 'war') setChosenWar(hit.war)
+      if (hit.kind === 'battle') {
+        setBattle(hit.battle)
+        setFocus(around([hit.battle]))
+      }
+      if (hit.kind === 'find') {
+        const [lon, lat] = hit.find.at
+        setFindsOn(true)
+        setFound(hit.find)
+        setFocus(around([{ lon, lat }]))
+      }
       return
     }
     setLooking(true)
     try {
-      const placed = await placePerson(hit.qid, index)
-      if (!placed) {
-        setMissed(`Nothing on the map ties ${hit.label} to a place and a year.`)
-        return
-      }
-      setYear(placed.year)
-      setWanted({ name: placed.name, year: placed.year })
+      const placed = await placePerson(hit.qid, hit.label, LAST)
+      if (placed) goTo(placed)
+      else setMissed(`Wikidata has no single year and place for ${hit.label}’s birth or death since ${FIRST}.`)
     } catch (why) {
+      console.error('Could not place them:', why)
       setMissed(
         why instanceof DOMException && why.name === 'TimeoutError'
           ? 'Wikidata took too long to answer. Try again in a moment.'
@@ -369,6 +401,7 @@ export default function App() {
         lastYear={LAST}
         busy={looking}
         missed={missed}
+        note={spot?.year === year ? spot.note : undefined}
         onPick={pick}
       />
 
@@ -385,6 +418,7 @@ export default function App() {
         still={!!chosenWar && litWar === chosenWar && !narrating}
         picked={battle?.id}
         cities={cities}
+        spot={spot?.year === year ? spot : null}
         gains={loaded?.gains ?? []}
         gainsYear={loaded?.year}
         provinces={provincesOn ? provinces : undefined}
@@ -407,9 +441,7 @@ export default function App() {
           )
         }
         onSelect={(realm) => {
-          setBattle(null)
-          setChosenWar(null)
-          setFound(null)
+          clear()
           setSelected(realm)
         }}
         // A chosen war has the map to itself.
@@ -419,9 +451,7 @@ export default function App() {
           setHover(find ? { title: find.name, note: `${find.year} · ${find.place}`, ...at } : null)
         }
         onFindPick={(find) => {
-          setSelected(null)
-          setBattle(null)
-          setHover(null)
+          clear()
           setFound(find)
         }}
         narrate={narrating}
@@ -441,11 +471,9 @@ export default function App() {
           )
         }
         onBattlePick={(hit) => {
-          setSelected(null)
-          setFound(null)
-          setHover(null)
+          clear()
           // A battle on the war's own line keeps the war, and its line, behind the card.
-          if (!stops.includes(hit)) setChosenWar(null)
+          if (stops.includes(hit)) setChosenWar(chosenWar)
           setBattle(hit)
         }}
       />
@@ -672,9 +700,7 @@ export default function App() {
                 className={war === litWar ? 'on' : undefined}
                 onMouseEnter={() => setWarHover(war)}
                 onClick={() => {
-                  setSelected(null)
-                  setBattle(null)
-                  setFound(null)
+                  clear()
                   setChosenWar(war)
                 }}
               >
@@ -698,7 +724,7 @@ export default function App() {
             } as React.CSSProperties
           }
         >
-          <button className="close" onClick={() => setSelected(null)} aria-label="Close">
+          <button className="close" onClick={clear} aria-label="Close">
             ×
           </button>
           <header>

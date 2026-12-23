@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { geoArea } from 'd3-geo'
-import { biggestNamed, fixWinding } from './borders.ts'
+import { realmAt, biggestNamed, fixWinding } from './borders.ts'
 import { inBounds, rulerAt } from './provinces.ts'
 
 const square = (ring: number[][]) => ({
@@ -120,4 +120,21 @@ test('the box test rules a point in or out, date line included', () => {
   assert.equal(inBounds(chukotka, [179, 65]), true)
   assert.equal(inBounds(chukotka, [-178, 65]), true)
   assert.equal(inBounds(chukotka, [100, 65]), false)
+})
+
+const land = (NAME: string, x: number, y: number, size: number) =>
+  ({
+    type: 'Feature',
+    properties: { NAME, SUBJECTO: NAME, wikipedia: '' },
+    geometry: { type: 'Polygon', coordinates: [[[x, y], [x, y + size], [x + size, y + size], [x + size, y], [x, y]]] },
+  }) as never
+
+test('a spot belongs to the realm drawn there, and a port to the only realm beside it', () => {
+  const map = { type: 'FeatureCollection', features: [land('West', 0, 0, 5), land('East', 5, 0, 5)] } as never
+  const at = (lon: number, lat: number) => realmAt(map, lon, lat)?.properties.NAME
+  assert.equal(at(2, 2), 'West')
+  assert.equal(at(-0.1, 2), 'West')
+  // Out at sea, or off a coast two realms share, there is no telling.
+  assert.equal(at(-3, 2), undefined)
+  assert.equal(at(5, -0.1), undefined)
 })

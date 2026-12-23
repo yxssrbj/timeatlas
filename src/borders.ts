@@ -1,5 +1,5 @@
 import { feature } from 'topojson-client'
-import { geoArea } from 'd3-geo'
+import { geoArea, geoContains } from 'd3-geo'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 
 /** Properties kept from Historical Basemaps (see scripts/fetch-borders.sh). */
@@ -55,6 +55,22 @@ export function biggestNamed(
   for (const f of features.features)
     if (f.properties.NAME === name && (!best || geoArea(f) > geoArea(best))) best = f
   return best
+}
+
+/** The realm drawn at a spot. Our coasts are coarse enough to leave some ports in the water, so
+ *  one that no realm covers goes to the realm within about 25 km, if there is only one. */
+export function realmAt(features: RealmFeatures, lon: number, lat: number): Feature<Geometry, Realm> | undefined {
+  const over = (x: number, y: number) => features.features.filter((f) => f.geometry && geoContains(f, [x, y]))
+  const here = over(lon, lat)
+  if (here.length) return here[0]
+  const beside = new Set(
+    [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => {
+      const turn = (i * Math.PI) / 4
+      const wide = Math.cos((lat * Math.PI) / 180)
+      return over(lon + (0.22 * Math.cos(turn)) / wide, lat + 0.22 * Math.sin(turn))
+    }),
+  )
+  return beside.size === 1 ? [...beside][0] : undefined
 }
 
 let years: Promise<number[]> | undefined

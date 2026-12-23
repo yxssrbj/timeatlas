@@ -54,6 +54,8 @@ type Props = {
   still: boolean
   picked: string | undefined
   cities: City[]
+  /** The city or birthplace searched for. */
+  spot: { name: string; lon: number; lat: number } | null
   /** Land taken since the survey before, glowing once when the survey comes up. */
   gains: Gain[]
   gainsYear: number | undefined
@@ -93,6 +95,7 @@ export default function WorldMap({
   still,
   picked,
   cities,
+  spot,
   gains,
   gainsYear,
   provinces,
@@ -464,6 +467,13 @@ export default function WorldMap({
                 </text>
               ))}
             </g>
+
+            {spot && projection && (
+              <g className="pin" transform={`translate(${projection([spot.lon, spot.lat])}) scale(${1 / k})`}>
+                <circle r={4.5} />
+                <text x={9} y={4}>{spot.name}</text>
+              </g>
+            )}
 
             {/* All are drawn, and only those reached are shown, so they can fade both ways. */}
             <g className="finds">
