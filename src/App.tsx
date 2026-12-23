@@ -29,6 +29,7 @@ import {
   type War,
 } from './conflicts'
 import { km2, reachOf } from './reach.ts'
+import { landSince, loadTransfers, type Transfers } from './transfers.ts'
 import type { Breakthrough } from './breakthroughs.ts'
 import { eraOf, fillOf, lookOf } from './look.ts'
 import { bestRealmFor, findable, keyAt, nearestYear, placePerson, type Suggestion } from './search'
@@ -66,6 +67,9 @@ const around = (battles: Battle[]): RealmFeature => ({
   properties: { NAME: '', SUBJECTO: '', wikipedia: '' },
   geometry: { type: 'MultiPoint', coordinates: battles.map((b) => [b.lon, b.lat]) },
 })
+
+/** The panel tells a realm's biggest transfers of land: Britain has 45 between two surveys. */
+const MOST_TOLD = 6
 
 /** Who fought, what came of it, who led and what it cost, side against side. */
 const BattleFacts = ({ facts }: { facts: Facts }) => (
@@ -111,6 +115,7 @@ export default function App() {
   const [events, setEvents] = useState<HistEvent[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [names, setNames] = useState<RealmName[]>([])
+  const [transfers, setTransfers] = useState<Transfers>()
   /** A realm the search is waiting to select, once its snapshot has loaded. */
   const [wanted, setWanted] = useState<{ name: string; year: number } | null>(null)
   const [focus, setFocus] = useState<RealmFeature | null>(null)
@@ -132,6 +137,7 @@ export default function App() {
   useEffect(() => {
     snapshotYears().then(setSnapshots)
     realmNames().then(setNames).catch(() => {})
+    loadTransfers().then(setTransfers).catch((error) => console.error('No land transfers:', error))
     loadConflicts().then(setConflicts).catch(() => {})
     loadCities().then(setCities).catch(() => {})
   }, [])
@@ -265,6 +271,18 @@ export default function App() {
     [names, selected, shown, snapshots, year],
   )
   const status = selected && statusOf(selected.properties, year)
+  const land =
+    transfers && status && reach?.since && shown !== null
+      ? landSince(transfers, {
+          names: [status.name, selected.properties.NAME],
+          year,
+          shown,
+          before: reach.since.year,
+          change: reach.since.change,
+          unlisted: loaded?.gains.find((g) => g.properties.NAME === statusOf(selected.properties, shown).name)
+            ?.properties.unlisted,
+        })
+      : undefined
 
   useEffect(() => {
     if (shown === null) return
@@ -721,29 +739,53 @@ export default function App() {
                     </dd>
                   </>
                 )}
-                {reach.since && (
-                  <>
-                    <dt>Home land since {reach.since.year}</dt>
-                    <dd>
-                      {reach.since.change === undefined ? (
-                        'New: no realm by this name on that map'
-                      ) : reach.since.change === 0 ? (
-                        'About the same'
-                      ) : (
-                        <strong className={reach.since.change > 0 ? 'gained' : 'lost'}>
-                          {reach.since.change > 0 ? '+' : '−'}
-                          {km2(Math.abs(reach.since.change))}
-                        </strong>
-                      )}
-                    </dd>
-                  </>
-                )}
               </dl>
               <p className="caveat">
                 Measured from the borders surveyed in {shown}.
                 {reach.empire &&
                   ' They don’t mark every colony as one, so the total with subjects can run low.'}
               </p>
+              {land && (
+                <>
+                  <h2>Land won and lost since {land.from}</h2>
+                  {land.told.length > 0 ? (
+                    <ul className="transfers">
+                      {[...land.told]
+                        .sort((a, b) => (b.km2 ?? 0) - (a.km2 ?? 0))
+                        .slice(0, MOST_TOLD)
+                        .sort((a, b) => a.year - b.year)
+                        .map((t, i) => (
+                          <li key={i}>
+                            <span className="when">{t.year}</span>{' '}
+                            {t.sign && (
+                              <strong className={t.sign === '+' ? 'gained' : 'lost'}>
+                                {t.sign}
+                                {t.km2 ? km2(t.km2) : ' land'}
+                              </strong>
+                            )}{' '}
+                            {t.text}
+                          </li>
+                        ))}
+                    </ul>
+                  ) : (
+                    land.covered && <p>No transfer recorded.</p>
+                  )}
+                  {land.told.length > MOST_TOLD && (
+                    <p className="caveat">And {land.told.length - MOST_TOLD} smaller ones.</p>
+                  )}
+                  {reach.since?.change === undefined && !land.told.length && (
+                    <p>New: no realm by this name on the {reach.since?.year} map.</p>
+                  )}
+                  {land.note && <p className="note">{land.note}</p>}
+                  <p className="caveat">
+                    From the{' '}
+                    <a href="https://correlatesofwar.org/data-sets/territorial-change" target="_blank" rel="noreferrer">
+                      Correlates of War list of land transfers
+                    </a>
+                    , which starts in 1816. Sizes are its own estimates.
+                  </p>
+                </>
+              )}
             </>
           )}
 

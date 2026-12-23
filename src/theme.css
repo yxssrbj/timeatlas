@@ -190,8 +190,12 @@ body {
 .panel .reach dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.7rem; margin: 0.1rem 0 0; }
 .panel .reach strong { font-size: 1.6rem; line-height: 1.2; font-weight: 600; color: var(--gold); font-variant-numeric: lining-nums; }
 /* Green and red are kept for change, so a figure never takes the realm's own colour. */
-.panel .reach .gained { color: #86d995; }
-.panel .reach .lost { color: #ff8f7d; }
+.panel .transfers { margin: 0; padding: 0; list-style: none; }
+.panel .transfers li { margin-top: 0.5rem; }
+.panel .transfers .when { margin-right: 0.35rem; color: var(--ink-soft); font-variant-numeric: lining-nums; }
+.panel .transfers strong { font-weight: 600; white-space: nowrap; font-variant-numeric: lining-nums; }
+.panel .transfers .gained { color: #86d995; }
+.panel .transfers .lost { color: #ff8f7d; }
 .panel .rank {
   padding: 0.1rem 0.6rem; border-radius: 1rem;
   font-size: 0.8rem; font-variant-numeric: lining-nums; background: #f6ecd61f;
