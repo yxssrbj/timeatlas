@@ -60,6 +60,53 @@ test('Corsica is Genoese until France bought it in 1768, and French since', () =
   assert.deepEqual(at(2012, [10.25, 42.78]), ['Italy'], 'Elba')
 })
 
+test('islands belong to who held them, not to the nearest coast', () => {
+  const danish = /^(Kalmar Union|Denmark-Norway|Denmark)$/
+  const uk = 'United Kingdom of Great Britain and Ireland'
+  for (const year of years) {
+    for (const [place, point] of [['Copenhagen', [12.1, 55.6]], ['Funen', [10.4, 55.3]], ['Aalborg', [9.9, 57]]])
+      assert.match(at(year, point).join(), danish, `${place} in ${year}`)
+    // Never Saudi or Ottoman ground: no map of ours says who held it, so none may guess.
+    assert.deepEqual(at(year, [50.55, 26.05]).filter(Boolean), [], `Bahrain in ${year}`)
+  }
+  // Being alone nearby doesn't make a country the owner: these are French, Kuwaiti, Philippine.
+  for (const year of years.filter((y) => y >= 1871)) {
+    assert.doesNotMatch(at(year, [-56.33, 47.04]).join(), /Canada|Newfoundland/, `Saint-Pierre in ${year}`)
+    assert.doesNotMatch(at(year, [48.2, 29.8]).join(), /Iraq|Mesopotamia/, `Bubiyan in ${year}`)
+    assert.doesNotMatch(at(year, [120.05, 5.2]).join(), /Malaysia|Malaya/, `Tawi-Tawi in ${year}`)
+  }
+  const right = [
+    ['Corfu', [19.85, 39.6], { 1500: 'Venice', 1715: 'Venice', 1815: undefined, 1871: 'Greece' }],
+    ['Chios', [26.05, 38.4], { 1500: undefined, 1530: undefined, 1600: 'Ottoman Empire', 1914: 'Greece' }],
+    ['Malta', [14.4, 35.9], { 1650: undefined, 1815: uk, 1920: uk, 1960: 'United Kingdom', 1994: 'Malta' }],
+    ['Kunashir', [146, 44.2], { 1938: 'Empire of Japan', 1945: 'USSR', 1960: 'USSR', 1994: 'Russia' }],
+    ['Curaçao', [-68.95, 12.17], { 1945: 'Netherlands Antilles', 1960: undefined }],
+    ['Aruba', [-69.97, 12.5], { 1938: 'Netherlands Antilles', 1960: undefined, 2012: 'Aruba, under Netherlands' }],
+    ['Falklands', [-58.8, -51.7], { 1914: undefined, 1994: 'United Kingdom', 2012: 'United Kingdom' }],
+    ['New Caledonia', [165.2, -21.2], { 1994: 'France', 2012: 'France' }],
+    ['Nordaustlandet', [23, 79.8], { 1650: 'Denmark-Norway', 1700: 'Denmark-Norway' }],
+    ['Tallinn', [24.8, 59.2], { 1600: 'Sweden', 1650: 'Sweden' }],
+    ['Haapsalu', [23.8, 58.9], { 1600: 'Sweden' }],
+    ['Courland', [22, 57], { 1530: 'Poland-Lithuania', 1600: 'Poland-Lithuania' }],
+    ['Anticosti', [-63, 49.5], { 1871: 'Canada', 1938: 'Canada', 2012: 'Canada' }],
+    ['Andros', [-78, 24.6], { 1994: 'Bahamas', 2012: 'Bahamas' }],
+    ['Jamaica', [-77.4, 18.15], { 1700: 'England and Ireland', 1783: 'United Kingdom, under UK', 1815: 'United Kingdom', 1871: uk, 1900: uk, 1914: uk, 1960: 'Jamaica' }],
+    ['Puerto Rico', [-66.4, 18.2], { 1715: 'Puerto Rico (Spain), under Spain', 1783: 'Spain', 1871: 'Spain', 1880: 'Spain', 1900: 'Spain', 2012: 'Puerto Rico' }],
+    ['Lesbos', [26.3, 39.2], { 1700: 'Ottoman Empire', 1900: 'Ottoman Empire', 1914: 'Greece', 1920: 'Greece', 1930: 'Greece', 1938: 'Greece', 1945: 'Greece', 1960: 'Greece', 1994: 'Greece', 2012: 'Greece' }],
+    ['Rhodes', [27.95, 36.2], { 1500: undefined, 1530: 'Ottoman Empire', 1960: 'Greece', 1994: 'Greece', 2012: 'Greece' }],
+    ['Crete', [24.9, 35.2], { 1530: 'Venice', 1600: 'Venice', 1700: 'Ottoman Empire', 1880: 'Ottoman Empire', 1914: 'Greece', 1945: 'Greece', 2012: 'Greece' }],
+    ['Mallorca', [3, 39.6], { 1783: 'Spain', 1900: 'Spain', 1945: 'Spain', 2012: 'Spain' }],
+    ['Sardinia', [9.1, 40.1], { 1783: 'Kingdom of Sardinia', 1871: 'Italy', 1994: 'Italy' }],
+    ['Sicily', [14.2, 37.5], { 1800: 'Kingdom of the Two Sicilies', 1945: 'Italy' }],
+    ['Saaremaa', [22.5, 58.4], { 1900: 'Russian Empire', 1930: 'Estonia', 1945: 'USSR', 1960: 'USSR', 2012: 'Estonia' }],
+    ['Gotland', [18.5, 57.5], { 1815: 'Sweden–Norway', 1930: 'Sweden', 1945: 'Sweden', 2012: 'Sweden' }],
+    ['Trinidad', [-61.3, 10.4], { 1871: uk, 1914: uk }],
+    ['Prince Edward Island', [-63, 46.3], { 1900: 'Canada', 2012: 'Canada' }],
+  ]
+  for (const [place, point, owners] of right)
+    for (const [year, realm] of Object.entries(owners)) assert.deepEqual(at(year, point), realm ? [realm] : [], `${place} in ${year}`)
+})
+
 test('no two realms cover the same ground from 1938 on', () => {
   for (const year of [1938, 1945, 1960, 1994, 2012]) {
     const doubled = new Set()

@@ -13,9 +13,12 @@ mkdir -p "$OUT"
 for y in "${YEARS[@]}"; do
   echo "→ $y"
   curl -fsSL "$SRC/world_$y.geojson" -o "$TMP/$y.geojson"
+  # Each island on its own: keep-shapes saves only a country's largest piece, which lost Corsica.
   npx -y mapshaper -i "$TMP/$y.geojson" \
-    -each 'this.properties.wikipedia = this.properties.wikipedia || ""' \
+    -each 'id = this.id, wikipedia = this.properties.wikipedia || ""' \
+    -explode \
     -simplify 6% keep-shapes \
+    -dissolve id multipart copy-fields=NAME,SUBJECTO,wikipedia \
     -filter-fields NAME,SUBJECTO,wikipedia \
     -o format=topojson "$OUT/$y.json" >/dev/null
 done

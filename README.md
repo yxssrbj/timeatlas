@@ -24,9 +24,10 @@ Wikidata item each realm name is, so the detail panel never has to guess from th
 shapes and who held each one in each snapshot year; `npm run relief` rebuilds
 `public/relief.png`, the shaded mountains under the realm colours (macOS: it uses `sips`);
 both border and province builds end by fitting their shapes to Natural Earth's coastline,
-so the two layers share one coast and keep islands such as Zealand that Historical Basemaps
-leaves out (`npm run coast` refits what is there; land a layer misses goes to the nearest
-realm or province); the borders build also writes `public/borders/gains/`, the land each
+so the two layers share one coast (`npm run coast` refits what is there; coast a layer misses
+goes to the nearest realm or province). A whole island the borders miss goes to an owner looked
+up in `scripts/fit-coast.mjs`, from 1994 on to today's, or to the one realm within 200 km, and
+otherwise stays undrawn; the borders build also writes `public/borders/gains/`, the land each
 realm took since the survey before, which glows when the slider reaches a survey year;
 `npm run transfers` rebuilds `public/transfers.json`, every recorded handover of land since
 1816, which the panel tells and the gains are checked by, so a border that was only drawn
