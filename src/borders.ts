@@ -96,8 +96,12 @@ export function loadSnapshot(year: number): Promise<RealmFeatures> {
   return pending
 }
 
-/** Land each realm took since the survey before this one (scripts/build-gains.mjs). */
-export type Gain = Feature<Geometry, { NAME: string; km2: number }>
+/** Land each realm took since the survey before this one, and how much of it came from whom
+ *  without being on the list of recorded transfers (scripts/build-gains.mjs). */
+export type Gain = Feature<
+  Geometry,
+  { NAME: string; km2: number; unlisted?: [from: string, km2: number][] }
+>
 
 /** The gains are a flourish: if they fail to load, the map just doesn't glow. */
 export const loadGains = (year: number): Promise<Gain[]> =>

@@ -28,6 +28,9 @@ so the two layers share one coast and keep islands such as Zealand that Historic
 leaves out (`npm run coast` refits what is there; land a layer misses goes to the nearest
 realm or province); the borders build also writes `public/borders/gains/`, the land each
 realm took since the survey before, which glows when the slider reaches a survey year;
+`npm run transfers` rebuilds `public/transfers.json`, every recorded handover of land since
+1816, which the panel tells and the gains are checked by, so a border that was only drawn
+differently doesn't count as land won;
 `npm run corrections` puts our sourced fixes back on the maps from 1920 on, which a fresh
 border download also gets;
 the war replays are narrated by the Kokoro voice. In development the dev server speaks
@@ -46,7 +49,11 @@ Chronas and share them under CC BY-SA 4.0 too. The borders come from
 relief from [Natural Earth](https://www.naturalearthdata.com), which is public domain. The
 independence dates are checked against Paul Hensel's
 [ICOW Colonial History](https://www.paulhensel.org/icowcol.html) 1.1 and the
-[Correlates of War](https://correlatesofwar.org) state list. The
+[Correlates of War](https://correlatesofwar.org) state list. The land transfers are its
+[Territorial Change](https://correlatesofwar.org/data-sets/territorial-change) data, version 6:
+Tir, Jaroslav, Philip Schafer, Paul Diehl and Gary Goertz. 1998. "Territorial Changes,
+1816–1996: Procedures and Data", *Conflict Management and Peace Science* 16:89–97. Three
+misfiled places are put right and five impossible sizes left out (`scripts/build-transfers.mjs`). The
 war narration is Wikipedia's text (CC BY-SA 4.0), so `public/narration/` carries that
 licence too, as does `public/battle-facts.json`; the narration is read by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The
 code is not covered by any of these.
