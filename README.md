@@ -31,8 +31,8 @@ realm took since the survey before, which glows when the slider reaches a survey
 `npm run transfers` rebuilds `public/transfers.json`, every recorded handover of land since
 1816, which the panel tells and the gains are checked by, so a border that was only drawn
 differently doesn't count as land won;
-`npm run corrections` puts our sourced fixes back on the maps from 1920 on, which a fresh
-border download also gets;
+`npm run corrections` puts our sourced fixes back on the maps, which a fresh border
+download also gets;
 the war replays are narrated by the Kokoro voice. In development the dev server speaks
 each line live (once: `npm i --no-save kokoro-js`; without it the browser's own voice reads).
 A deployed site has no server, so before deploying, `npm run narration` records the lines

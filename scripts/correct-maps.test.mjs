@@ -5,8 +5,9 @@ import { geoArea, geoBounds, geoContains } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { fixWinding } from '../src/borders.ts'
 
+const years = JSON.parse(readFileSync(new URL('../public/borders/index.json', import.meta.url), 'utf8'))
 const shapes = Object.fromEntries(
-  [1920, 1930, 1938, 1945, 1960, 1994, 2012].map((year) => {
+  years.map((year) => {
     const topo = JSON.parse(readFileSync(new URL(`../public/borders/${year}.json`, import.meta.url), 'utf8'))
     const all = feature(topo, Object.values(topo.objects)[0]).features.filter((f) => f.geometry && geoArea(f) > 0)
     return [year, all.map((f) => ({ f: fixWinding(f), box: geoBounds(f) }))]
@@ -48,6 +49,15 @@ test('places the source got wrong are in the right country', () => {
   ]
   for (const [place, point, years] of right)
     for (const [year, realm] of Object.entries(years)) assert.deepEqual(at(year, point), [realm], `${place} in ${year}`)
+})
+
+test('Corsica is Genoese until France bought it in 1768, and French since', () => {
+  for (const year of years)
+    for (const [place, point] of [['Ajaccio', [8.9, 41.95]], ['Bastia', [9.4, 42.5]], ['Sartène', [9, 41.7]]])
+      assert.deepEqual(at(year, point), [year < 1768 ? 'Genoa' : 'France'], `${place} in ${year}`)
+  // Its neighbours keep their own islands.
+  assert.deepEqual(at(2012, [9.1, 40.1]), ['Italy'], 'Sardinia')
+  assert.deepEqual(at(2012, [10.25, 42.78]), ['Italy'], 'Elba')
 })
 
 test('no two realms cover the same ground from 1938 on', () => {

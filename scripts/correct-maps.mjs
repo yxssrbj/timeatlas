@@ -1,5 +1,5 @@
-// Corrects the places where Historical Basemaps is wrong from 1920 on: shapes left over from an
-// older map, land in the wrong country, wrong rulers. Shapes come from another survey or from
+// Corrects the places where the maps are wrong, all from 1920 on but for Corsica: shapes left over
+// from an older map, land in the wrong country, wrong rulers. Shapes come from another survey or from
 // Natural Earth (public domain), never drawn by hand. Each entry links what it rests on; the
 // result is checked by correct-maps.test.mjs. Running it twice changes nothing.
 //
@@ -28,7 +28,21 @@ const box = (w, s, e, n) => ({ box: [w, s, e, n] })
  *  ruler. carve: hand the part of it that lies inside `shape` to the realm `to`. Where a map has
  *  several shapes of one name, `under` (its ruler) or `over` (a point in it) picks one. */
 const CORRECTIONS = {
+  1500: corsica('Genoa', 'Holy Roman Empire'),
+  1530: corsica('Genoa', 'Holy Roman Empire'),
+  1600: corsica('Genoa', 'Holy Roman Empire'),
+  1650: corsica('Genoa', 'Tuscany', 'Sardinia'),
+  1700: corsica('Genoa', 'Tuscany', 'Sardinia'),
+  1715: corsica('Genoa', 'Tuscany', 'Sardinia'),
+  1783: corsica('France', 'Tuscany'),
+  1800: corsica('France', 'Tuscany', 'Kingdom of Sardinia'),
+  1815: corsica('France', 'Tuscany', 'Kingdom of Sardinia'),
+  1871: corsica('France', 'Italy'),
+  1880: corsica('France', 'Italy'),
+  1900: corsica('France', 'Italy'),
+  1914: corsica('France', 'Kingdom of Italy'),
   1920: [
+    ...corsica('France', 'Italy'),
     { set: 'Yemen', over: [49, 14.9], NAME: 'Yemen (UK)', SUBJECTO: UK, source: wiki('Aden_Protectorate') },
     { carve: 'Hejaz', shape: survey(1945, 'Yemen'), to: 'Yemen', source: wiki('Kingdom_of_Yemen') },
     { carve: 'United Kingdom of Great Britain and Ireland', shape: survey(1938, 'Ireland'), to: 'Ireland', source: wiki('Irish_Free_State') },
@@ -41,6 +55,7 @@ const CORRECTIONS = {
     { set: 'Mesopotamia (GB)', NAME: 'Iraq', SUBJECTO: 'Iraq', source: wiki('Mandatory_Iraq') },
   ],
   1930: [
+    ...corsica('France', 'Italy'),
     { set: 'Yemen', over: [49, 14.9], NAME: 'Yemen (UK)', SUBJECTO: UK, source: wiki('Aden_Protectorate') },
     { carve: 'Hejaz', shape: survey(1945, 'Yemen'), to: 'Yemen', source: wiki('Kingdom_of_Yemen') },
     { carve: 'United Kingdom of Great Britain and Ireland', shape: survey(1938, 'Ireland'), to: 'Ireland', source: wiki('Irish_Free_State') },
@@ -53,6 +68,7 @@ const CORRECTIONS = {
     { set: 'Mesopotamia (GB)', NAME: 'Iraq', SUBJECTO: 'Iraq', source: wiki('Mandatory_Iraq') },
   ],
   1938: [
+    ...corsica('France', 'Italy'),
     northernIreland(UK),
     ...["Emirate of Bin Shal'an", 'Hejaz', 'Hail'].map((drop) => ({ drop, into: 'Saudi Arabia', source: wiki('Unification_of_Saudi_Arabia') })),
     { drop: '', over: [42, 30], into: 'Saudi Arabia', source: wiki('Unification_of_Saudi_Arabia') },
@@ -72,20 +88,23 @@ const CORRECTIONS = {
     { set: 'Mesopotamia (GB)', NAME: 'Iraq', SUBJECTO: 'Iraq', source: wiki('Kingdom_of_Iraq') },
   ],
   1945: [
+    ...corsica('France', 'Italy'),
     northernIreland(UK),
     { carve: 'Turkey', shape: box(32, 34.4, 34.7, 35.8), to: 'Cyprus', SUBJECTO: UK, source: wiki('British_Cyprus') },
     { set: 'Guyana', SUBJECTO: UK, source: wiki('British_Guiana') },
     { set: 'Egypt', SUBJECTO: 'Egypt', source: wiki('Kingdom_of_Egypt') },
     ...palestine(),
   ],
-  1960: [northernIreland(UK), ...palestine()],
+  1960: [...corsica('France', 'Italy'), northernIreland(UK), ...palestine()],
   1994: [
+    ...corsica('France', 'Italy'),
     northernIreland(UK),
     { drop: '', over: [121, 23.8], into: 'Taiwan', source: wiki('Taiwan') }, // two outlines of one island
     { set: '', over: [7.6, 46.8], NAME: 'Switzerland', SUBJECTO: 'Switzerland', source: wiki('Switzerland') },
     ...palestine(),
   ],
   2012: [
+    ...corsica('France', 'Italy'),
     northernIreland(UK),
     { set: '', over: [7.6, 46.8], NAME: 'Switzerland', SUBJECTO: 'Switzerland', source: wiki('Switzerland') },
     { carve: 'Japan', shape: box(141.5, 45.85, 145, 51), to: 'Russia', source: wiki('Sakhalin') },
@@ -94,6 +113,11 @@ const CORRECTIONS = {
     { set: 'Netherlands Antilles', NAME: 'Curaçao', SUBJECTO: 'Netherlands', source: wiki('Curaçao') },
     ...palestine(),
   ],
+}
+
+/** Our borders came without the island, so fit-coast.mjs gave it to whoever was nearest. */
+function corsica(to, ...from) {
+  return from.map((carve) => ({ carve, shape: box(8.4, 41.32, 9.7, 43.04), to, source: wiki('Treaty_of_Versailles_(1768)') }))
 }
 
 function northernIreland(to) {
