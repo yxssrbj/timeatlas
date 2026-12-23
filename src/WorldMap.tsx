@@ -7,7 +7,7 @@ import type { Gain, Realm, RealmFeatures } from './borders'
 import type { Battle } from './conflicts'
 import { SEAS } from './seas'
 import Replay from './Replay.tsx'
-import { campaign } from './theatre.ts'
+import { campaign, openingView } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, ERAS, fillOf, type Look } from './look.ts'
@@ -244,6 +244,18 @@ export default function WorldMap({
       select(svgRef.current!).on('.zoom', null)
     }
   }, [])
+
+  // A phone opens on the Old World, not a thin strip; only once, so a resize keeps the pan.
+  const opened = useRef(false)
+  useEffect(() => {
+    const svg = svgRef.current
+    const behaviour = zoomRef.current
+    if (opened.current || !projection || !path || !svg || !behaviour) return
+    opened.current = true
+    const x = (lon: number) => projection([lon, 0])?.[0] ?? 0
+    const view = openingView(path.bounds({ type: 'Sphere' }), [[x(-24), 0], [x(152), 0]], width, height)
+    if (view) select(svg).call(behaviour.transform, zoomIdentity.translate(view.x, view.y).scale(view.k))
+  }, [projection, path, width, height])
 
   // Bring a searched-for realm into view, filling a comfortable part of the screen.
   useEffect(() => {

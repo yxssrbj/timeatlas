@@ -373,6 +373,16 @@ body {
   font-size: 0.72rem; font-weight: 600;
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-soft);
 }
+.wars h2 button {
+  all: unset; display: flex; justify-content: space-between; width: 100%; cursor: pointer;
+}
+.wars h2 button::after { content: '▾'; }
+.wars.open h2 button::after { content: '▴'; }
+.wars h2 button:focus-visible { outline: 1px solid var(--gold); }
+.wars:not(.open) h2 { margin: 0; }
+.wars:not(.open) :is(ul, .more) { display: none; }
+/* On a phone the slider spans the width, so the list sits on top of it, not under it. */
+@media (max-width: 40rem) { .wars { bottom: 9.4rem; } }
 .wars ul { list-style: none; margin: 0; padding: 0; }
 .wars li {
   display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem;

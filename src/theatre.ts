@@ -29,3 +29,14 @@ export function campaign(battles: Battle[], war: string): Stop[] {
  *  date line, where the next point is at the other edge of the map. */
 export const pathOf = (line: Point[], far: number) =>
   line.map((p, i) => `${i && Math.abs(p[0] - line[i - 1][0]) < far ? 'L' : 'M'}${p[0]},${p[1]}`).join('')
+
+export type Box = [Point, Point]
+
+/** On a portrait screen the whole world is a thin strip; open instead on `region`, as wide as
+ *  the screen allows, without pulling the world's edge into view. Null if no zoom is needed. */
+export function openingView([[x0, y0], [x1, y1]]: Box, [[r0], [r1]]: Box, width: number, height: number) {
+  const k = Math.min(width / (r1 - r0), (height * 0.6) / (y1 - y0))
+  if (k < 1.25) return null
+  const x = Math.min(-x0 * k, Math.max(width - x1 * k, width / 2 - ((r0 + r1) / 2) * k))
+  return { k, x, y: height / 2 - ((y0 + y1) / 2) * k }
+}

@@ -133,6 +133,8 @@ export default function App() {
   const [found, setFound] = useState<Breakthrough | null>(null)
   const [findsOn, setFindsOn] = useState(true)
   const [warHover, setWarHover] = useState<War | null>(null)
+  // On a phone the open list would cover a third of the map, so it starts folded.
+  const [warsOpen, setWarsOpen] = useState(() => !matchMedia('(max-width: 40rem)').matches)
   // The chosen war being played aloud from its panel, and the line being read.
   const [narrating, setNarrating] = useState(false)
   const [caption, setCaption] = useState<string | null>(null)
@@ -689,9 +691,11 @@ export default function App() {
       )}
 
       {warring.length > 0 && !narrating && (
-        <div className="wars" onMouseLeave={() => setWarHover(null)}>
+        <div className={warsOpen ? 'wars open' : 'wars'} onMouseLeave={() => setWarHover(null)}>
           <h2>
-            {warring.length === 1 ? 'One war underway' : `${warring.length} wars underway`} in {year}
+            <button aria-expanded={warsOpen} onClick={() => setWarsOpen((open) => !open)}>
+              {warring.length === 1 ? 'One war underway' : `${warring.length} wars underway`} in {year}
+            </button>
           </h2>
           <ul>
             {warring.slice(0, 8).map((war) => (
