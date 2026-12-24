@@ -15,7 +15,7 @@ export type Look = {
 }
 
 /** The map's fill for the i-th feature, which the detail panel's header shares. */
-export const fillOf = (look: Look | undefined, i: number): string =>
+export const fillOf = (look: Pick<Look, 'hue'> | undefined, i: number): string =>
   look && look.hue[i] >= 0 ? `var(--hue-${look.hue[i] + 1})` : 'var(--unclaimed)'
 
 /** The ages the map is dressed for, by the year each starts. Names and years are our own

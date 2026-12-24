@@ -3,14 +3,15 @@ import { geoBounds, geoContains, geoGraticule10, geoNaturalEarth1, geoPath } fro
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
-import type { Gain, Realm, RealmFeatures } from './borders'
+import type { Realm, RealmFeatures } from './borders'
 import type { Battle } from './conflicts'
 import { SEAS } from './seas'
 import Replay from './Replay.tsx'
 import { campaign, openingView } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
-import { eraOf, ERAS, fillOf, type Look } from './look.ts'
+import { eraOf, ERAS, fillOf } from './look.ts'
+import { fitOf, type Drawn } from './survey.ts'
 import { statusOf } from './status.ts'
 import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
@@ -37,8 +38,8 @@ function useSize(ref: React.RefObject<HTMLElement | null>) {
 
 type Props = {
   features: RealmFeatures | undefined
-  /** Coast, borders by weight, and a hue per realm that its neighbours don't share. */
-  look: Look | undefined
+  /** The survey's shapes, coast, borders by weight and hues, prepared off the main thread. */
+  drawn: Drawn | undefined
   selected: RealmFeature | null
   /** Set by the search box: the realm to bring into view. */
   focus: RealmFeature | null
@@ -56,8 +57,7 @@ type Props = {
   cities: City[]
   /** The city or birthplace searched for. */
   spot: { name: string; lon: number; lat: number } | null
-  /** Land taken since the survey before, glowing once when the survey comes up. */
-  gains: Gain[]
+  /** The survey year, so the land it took (in `drawn`) glows once when it comes up. */
   gainsYear: number | undefined
   /** The province layer, loaded only once someone turns it on. */
   provinces: ProvinceFeatures | undefined
@@ -84,7 +84,7 @@ type Props = {
 
 export default function WorldMap({
   features,
-  look,
+  drawn,
   selected,
   focus,
   battles,
@@ -96,7 +96,6 @@ export default function WorldMap({
   picked,
   cities,
   spot,
-  gains,
   gainsYear,
   provinces,
   holdings,
@@ -134,39 +133,33 @@ export default function WorldMap({
 
   const path = useMemo(() => (projection ? geoPath(projection) : null), [projection])
 
-  /** The paths that don't change with zoom: drawn once per snapshot or resize, not per frame. */
+  /** The paths that don't change with zoom: drawn once per resize, not per frame. */
   const ground = useMemo(() => {
-    if (!path || !look) return undefined
+    if (!path) return undefined
     const [[x0, y0], [x1, y1]] = path.bounds({ type: 'Sphere' })
     return {
+      sphere: path({ type: 'Sphere' }) ?? undefined,
       graticule: path(geoGraticule10()) ?? undefined,
-      coast: path(look.coast) ?? undefined,
-      crisp: path(look.crisp) ?? undefined,
-      faint: path(look.faint) ?? undefined,
       // scripts/build-relief.mjs draws the relief over exactly the projected sphere.
       relief: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 },
     }
-  }, [path, look])
+  }, [path])
 
-  const sphere = useMemo(() => path?.({ type: 'Sphere' }) ?? undefined, [path])
+  /** The survey's paths are in a fixed unit space; this one transform fits them to the screen,
+   *  so neither a new survey nor a resize projects anything on the main thread. */
+  const fit = useMemo(() => fitOf(width, height), [width, height])
+  const fitted = `translate(${fit.x},${fit.y}) scale(${fit.k})`
 
-  /** Projecting 800 realms is the costliest thing the map does, so it happens once per survey
-   *  or resize; zooming only moves the group they sit in. */
-  const realmShapes = useMemo(
-    () => (features && path ? features.features.map((f) => path(f) ?? undefined) : []),
-    [features, path],
-  )
-  const gainShapes = useMemo(() => (path ? gains.map((g) => path(g) ?? undefined) : []), [gains, path])
-
-  /** Where each shape's label would go: measured once per survey, not on every year. */
+  /** Where each shape's label would go, on this screen. */
   const spots = useMemo(() => {
-    if (!path || !features) return []
-    return features.features.flatMap((realm) => {
-      const room = path.area(realm)
-      const [x, y] = path.centroid(realm)
-      return !room || Number.isNaN(x) ? [] : [{ realm: realm.properties, x, y, room }]
-    })
-  }, [path, features])
+    if (!drawn || !features) return []
+    return drawn.spots.map(({ i, x, y, room }) => ({
+      realm: features.features[i].properties,
+      x: fit.x + fit.k * x,
+      y: fit.y + fit.k * y,
+      room: room * fit.k * fit.k,
+    }))
+  }, [drawn, features, fit])
 
   /** One label per realm, placed on its largest piece, with its name in the chosen year. */
   const realmLabels = useMemo(() => {
@@ -285,8 +278,8 @@ export default function WorldMap({
           className={`realm${realm === selected ? ' selected' : ''}${
             atWar.has(realm.properties.NAME) ? ' at-war' : ''
           }`}
-          fill={fillOf(look, i)}
-          d={realmShapes[i]}
+          fill={fillOf(drawn, i)}
+          d={drawn?.realms[i]}
           onMouseMove={(e) => {
             const { onHover, groundUnder } = live.current
             onHover(realm, { x: e.clientX, y: e.clientY }, groundUnder(e.clientX, e.clientY)?.ruler)
@@ -295,7 +288,7 @@ export default function WorldMap({
           onClick={() => live.current.onSelect(realm)}
         />
       )),
-    [features, realmShapes, look, selected, atWar],
+    [features, drawn, selected, atWar],
   )
 
   // A phone opens on the Old World, not a thin strip; only once, so a resize keeps the pan.
@@ -422,7 +415,7 @@ export default function WorldMap({
           <g transform={transform.toString()}>
             <path
               className="sphere"
-              d={sphere}
+              d={ground?.sphere}
               onMouseMove={(e) =>
                 onGroundHover(groundUnder(e.clientX, e.clientY) ?? null, {
                   x: e.clientX,
@@ -435,24 +428,26 @@ export default function WorldMap({
               <g className="underlay">
                 <path className="graticule" d={ground.graticule} />
                 {/* Shallow water: a soft light band along the coast. */}
-                <path className="shelf-wide" d={ground.coast} />
-                <path className="shelf-near" d={ground.coast} />
+                <g transform={fitted}>
+                  <path className="shelf-wide" d={drawn?.coast} />
+                  <path className="shelf-near" d={drawn?.coast} />
+                </g>
               </g>
             )}
-            {realmLayer}
+            <g transform={fitted}>{realmLayer}</g>
 
             {/* Keyed by year so the glow plays again each time a survey comes up. */}
-            <g className="gains" key={gainsYear}>
-              {gains.map((gain, i) => (
-                <path key={i} className="gain" d={gainShapes[i]} />
-              ))}
+            <g className="gains" key={gainsYear} transform={fitted}>
+              {drawn?.gains.map((d, i) => <path key={i} className="gain" d={d} />)}
             </g>
             {ground && (
               <g className="overlay">
                 <image className="relief" href="relief.png" preserveAspectRatio="none" {...ground.relief} />
-                <path className="faint" d={ground.faint} />
-                <path className="crisp" d={ground.crisp} />
-                <path className="coast" d={ground.coast} />
+                <g transform={fitted}>
+                  <path className="faint" d={drawn?.faint} />
+                  <path className="crisp" d={drawn?.crisp} />
+                  <path className="coast" d={drawn?.coast} />
+                </g>
               </g>
             )}
 

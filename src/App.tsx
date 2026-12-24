@@ -4,14 +4,10 @@ import WorldMap, { type RealmFeature } from './WorldMap'
 import { loadHoldings, loadProvinces, type Holdings, type ProvinceFeatures } from './provinces.ts'
 import {
   biggestNamed,
-  loadGains,
-  loadSnapshot,
   nearestSnapshot,
   realmAt,
   realmNames,
   snapshotYears,
-  type Gain,
-  type RealmFeatures,
   type RealmName,
 } from './borders'
 import {
@@ -32,7 +28,8 @@ import {
 import { km2, reachOf } from './reach.ts'
 import { landSince, loadTransfers, type Transfers } from './transfers.ts'
 import { BREAKTHROUGHS, type Breakthrough } from './breakthroughs.ts'
-import { eraOf, fillOf, lookOf } from './look.ts'
+import { eraOf, fillOf } from './look.ts'
+import { loadSurvey, type Survey } from './survey.ts'
 import { findable, lookup, placePerson, type Spot, type Suggestion } from './search'
 import { statusOf, type Status } from './status.ts'
 import { CREDITS } from './figures.ts'
@@ -106,7 +103,7 @@ const BattleFacts = ({ facts }: { facts: Facts }) => (
 export default function App() {
   const [year, setYear] = useState(1700)
   const [snapshots, setSnapshots] = useState<number[]>([])
-  const [loaded, setLoaded] = useState<{ year: number; features: RealmFeatures; gains: Gain[] }>()
+  const [loaded, setLoaded] = useState<Survey>()
   const [hover, setHover] = useState<{ title: string; note?: string; x: number; y: number } | null>(
     null,
   )
@@ -296,7 +293,6 @@ export default function App() {
   }, [era.id])
 
   const shown = snapshots.length ? nearestSnapshot(year, snapshots) : null
-  const look = useMemo(() => (loaded ? lookOf(loaded.features) : undefined), [loaded])
   const reach = useMemo(
     () =>
       selected && shown !== null
@@ -323,13 +319,19 @@ export default function App() {
     let current = true
     // The old selection belongs to the old snapshot's geometry, so drop it.
     setSelected(null)
-    Promise.all([loadSnapshot(shown), loadGains(shown)]).then(([features, gains]) => {
-      if (current) setLoaded({ year: shown, features, gains })
-    })
+    loadSurvey(shown)
+      .then((survey) => {
+        if (current) setLoaded(survey)
+        // The slider moves one survey at a time, so have both neighbours ready before it does.
+        const at = snapshots.indexOf(shown)
+        for (const y of [snapshots[at - 1], snapshots[at + 1]])
+          if (y !== undefined) loadSurvey(y).catch((e) => console.warn(`survey ${y}:`, e))
+      })
+      .catch((e) => console.error(`survey ${shown}:`, e))
     return () => {
       current = false
     }
-  }, [shown])
+  }, [shown, snapshots])
 
   useEffect(() => {
     setPage(null)
@@ -409,7 +411,7 @@ export default function App() {
 
       <WorldMap
         features={loaded?.features}
-        look={look}
+        drawn={loaded?.drawn}
         selected={selected}
         focus={focus}
         battles={fought}
@@ -421,7 +423,6 @@ export default function App() {
         picked={battle?.id}
         cities={cities}
         spot={spot?.year === year ? spot : null}
-        gains={loaded?.gains ?? []}
         gainsYear={loaded?.year}
         provinces={provincesOn ? provinces : undefined}
         holdings={holdings}
@@ -724,7 +725,7 @@ export default function App() {
           className="panel"
           style={
             {
-              '--realm': fillOf(look, loaded?.features.features.indexOf(selected) ?? -1),
+              '--realm': fillOf(loaded?.drawn, loaded?.features.features.indexOf(selected) ?? -1),
             } as React.CSSProperties
           }
         >
