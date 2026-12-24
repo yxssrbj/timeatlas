@@ -11,3 +11,7 @@
   a fixed scale and `fitOf` maps it to the screen with one SVG transform, so
   new surveys and resizes never reproject on the main thread. Anything drawn
   from the sized `projection` must stay consistent with `fitOf`. (2026-12-24)
+- **Explain the diagnosis before fixing.** For any problem: say what the
+  symptom suggests, where to look and what evidence settles it, and the
+  candidate fixes; wait for review, then report findings at each turning
+  point before coding. The user is learning the process. (2026-12-24)
