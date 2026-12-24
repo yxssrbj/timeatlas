@@ -552,20 +552,10 @@ export default function WorldMap({
             </g>
           </g>
         )}
-        <defs>
-          <filter id="grain" x="0" y="0" width="100%" height="100%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
-            <feColorMatrix values="0 0 0 0 0.93  0 0 0 0 0.87  0 0 0 0 0.75  0 0 0 0.09 0" />
-          </filter>
-          <radialGradient id="rim" cx="50%" cy="50%" r="75%">
-            <stop offset="55%" stopColor="#000" stopOpacity="0" />
-            <stop offset="100%" stopColor="#000" stopOpacity="0.55" />
-          </radialGradient>
-        </defs>
-        {/* Paper grain and a darkened rim, fixed to the screen so zooming never redraws them. */}
-        <rect className="overlay" width={width} height={height} filter="url(#grain)" />
-        <rect className="overlay" width={width} height={height} fill="url(#rim)" />
       </svg>
+      {/* Paper grain and rim. Inside the SVG, Safari re-ran the grain's noise filter over the
+          whole screen on every repaint; as a CSS background it is drawn once and kept. */}
+      <div className="paper" />
     </div>
   )
 }
