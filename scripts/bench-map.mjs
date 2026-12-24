@@ -16,7 +16,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
-  await page.waitForSelector('path.realm', { timeout: 60000 })
+  await page.waitForSelector('.realm-label', { timeout: 60000 })
   // Every layer on: the heaviest map a user can ask for.
   // Set each layer's state rather than toggling: Breakthroughs starts on, Provinces off.
   for (const name of ['Provinces', 'Breakthroughs']) {
@@ -27,8 +27,8 @@ try {
     }
     if ((await button.getAttribute('aria-pressed')) !== 'true') throw new Error(`${name} would not turn on`)
   }
-  await page.waitForSelector('.provinces', { timeout: 60000 })
-  await page.waitForTimeout(2000)
+  await page.waitForResponse(/provinces\.json/, { timeout: 60000 }).catch(() => {})
+  await page.waitForTimeout(3000)
 
   const timed = async (gesture) => {
     await page.evaluate(() => {
@@ -36,15 +36,9 @@ try {
       let last = performance.now()
       const tick = (t) => { b.frames.push([t, t - last]); last = t; if (b.on) requestAnimationFrame(tick) }
       requestAnimationFrame(tick)
-      // A new survey rewrites every realm outline at once; note when each rewrite starts.
-      let quiet = true
-      b.watch = new MutationObserver(() => {
-        if (!quiet) return
-        quiet = false
-        b.switches.push(performance.now())
-        setTimeout(() => (quiet = true), 50)
-      })
-      b.watch.observe(document.querySelector('svg.map'), { subtree: true, attributes: true, attributeFilter: ['d'] })
+      // The map marks the survey it shows; note when each new one comes up.
+      b.watch = new MutationObserver(() => b.switches.push(performance.now()))
+      b.watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-survey'] })
     })
     await gesture()
     return page.evaluate(() => {
@@ -101,10 +95,7 @@ try {
     const at = (q) => frames[Math.floor(q * (frames.length - 1))].toFixed(1)
     console.log(`${name.padEnd(16)} frames ${frames.length}  median ${at(0.5)}ms  p95 ${at(0.95)}ms  max ${at(1)}ms  slow ${slow} (${away} away from a survey switch)`)
     if (frames.at(-1) > FREEZE) failed.push(`${name}: froze for ${frames.at(-1).toFixed(0)}ms`)
-    // shortcut: the zoomed-in drag only fails on slow frames between survey switches until
-    // the borders get zoom-based detail; then hold it to the same rule as the rest.
-    const counted = name === 'slider zoomed in' ? away : slow
-    if (counted / frames.length > MAX_SLOW_SHARE) failed.push(`${name}: ${counted} of ${frames.length} frames over ${SLOW_FRAME}ms`)
+    if (slow / frames.length > MAX_SLOW_SHARE) failed.push(`${name}: ${slow} of ${frames.length} frames over ${SLOW_FRAME}ms`)
   }
   if (errors.length) throw new Error(`page errors: ${[...new Set(errors)].join('; ')}`)
   if (failed.length) throw new Error(failed.join('\n'))

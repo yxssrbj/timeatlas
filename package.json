@@ -18,9 +18,12 @@
     "provinces": "./scripts/fetch-provinces.sh",
     "relief": "./scripts/fetch-relief.sh",
     "narration": "npm i --no-save --no-audit --no-fund kokoro-js && node scripts/build-narration.mjs",
-    "bench:map": "npm i --no-save --no-audit --no-fund playwright && node scripts/bench-map.mjs"
+    "bench:map": "npm i --no-save --no-audit --no-fund playwright && node scripts/bench-map.mjs",
+    "e2e:map": "npm i --no-save --no-audit --no-fund playwright && node scripts/e2e-map.mjs"
   },
   "dependencies": {
+    "@deck.gl/core": "^9.4.3",
+    "@deck.gl/layers": "^9.4.3",
     "d3-geo": "^3.1.2",
     "d3-selection": "^3.0.1",
     "d3-zoom": "^3.0.1",
