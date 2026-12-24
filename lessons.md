@@ -15,3 +15,9 @@
   symptom suggests, where to look and what evidence settles it, and the
   candidate fixes; wait for review, then report findings at each turning
   point before coding. The user is learning the process. (2026-12-24)
+- **Set test preconditions, don't toggle them.** The benchmark clicked
+  Breakthroughs once assuming it started off; it starts on, so every "all
+  layers" run had it off. Assert the state a test depends on. (2026-12-24)
+- **In Safari, one SVG repaints as a whole.** Anything that changes per year
+  step must live in a separate layer from the coast and borders, or each
+  small change repaints all the geometry. (2026-12-24)
