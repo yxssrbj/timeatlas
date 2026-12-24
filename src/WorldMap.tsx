@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { geoBounds, geoContains, geoGraticule10, geoNaturalEarth1, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
@@ -117,6 +117,9 @@ export default function WorldMap({
   const svgRef = useRef<SVGSVGElement>(null)
   const { width, height } = useSize(hostRef)
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity)
+  // Pointer handlers read the latest zoom here, so the realm layer needn't rebuild per frame.
+  const transformRef = useRef(transform)
+  transformRef.current = transform
 
   const projection = useMemo(() => {
     if (!width || !height) return null
@@ -144,6 +147,16 @@ export default function WorldMap({
       relief: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 },
     }
   }, [path, look])
+
+  const sphere = useMemo(() => path?.({ type: 'Sphere' }) ?? undefined, [path])
+
+  /** Projecting 800 realms is the costliest thing the map does, so it happens once per survey
+   *  or resize; zooming only moves the group they sit in. */
+  const realmShapes = useMemo(
+    () => (features && path ? features.features.map((f) => path(f) ?? undefined) : []),
+    [features, path],
+  )
+  const gainShapes = useMemo(() => (path ? gains.map((g) => path(g) ?? undefined) : []), [gains, path])
 
   /** Where each shape's label would go: measured once per survey, not on every year. */
   const spots = useMemo(() => {
@@ -218,6 +231,7 @@ export default function WorldMap({
   const groundUnder = (clientX: number, clientY: number): Ground | undefined => {
     if (!provinces || snapshot === null || !projection || !svgRef.current) return undefined
     const box = svgRef.current.getBoundingClientRect()
+    const transform = transformRef.current
     const spot = projection.invert?.([
       transform.invertX(clientX - box.left),
       transform.invertY(clientY - box.top),
@@ -235,15 +249,54 @@ export default function WorldMap({
 
   useEffect(() => {
     if (!svgRef.current) return
+    // A wheel or drag can fire several times a frame; only the last one is worth drawing.
+    let frame = 0
+    let next = zoomIdentity
     const behaviour = zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, 24])
-      .on('zoom', (event) => setTransform(event.transform))
+      .on('zoom', (event) => {
+        next = event.transform
+        frame ||= requestAnimationFrame(() => {
+          frame = 0
+          setTransform(next)
+        })
+      })
     zoomRef.current = behaviour
-    select(svgRef.current).call(behaviour)
+    const svg = svgRef.current
+    select(svg).call(behaviour)
     return () => {
-      select(svgRef.current!).on('.zoom', null)
+      cancelAnimationFrame(frame)
+      select(svg).on('.zoom', null)
     }
   }, [])
+
+  // The realm layer is built once per change of data, not per frame, so its handlers call
+  // through here to reach this render's props.
+  const live = useRef({ onHover, onSelect, groundUnder })
+  useLayoutEffect(() => {
+    live.current = { onHover, onSelect, groundUnder }
+  })
+
+  const realmLayer = useMemo(
+    () =>
+      features?.features.map((realm, i) => (
+        <path
+          key={`${realm.properties.NAME}-${i}`}
+          className={`realm${realm === selected ? ' selected' : ''}${
+            atWar.has(realm.properties.NAME) ? ' at-war' : ''
+          }`}
+          fill={fillOf(look, i)}
+          d={realmShapes[i]}
+          onMouseMove={(e) => {
+            const { onHover, groundUnder } = live.current
+            onHover(realm, { x: e.clientX, y: e.clientY }, groundUnder(e.clientX, e.clientY)?.ruler)
+          }}
+          onMouseLeave={() => live.current.onHover(null, { x: 0, y: 0 })}
+          onClick={() => live.current.onSelect(realm)}
+        />
+      )),
+    [features, realmShapes, look, selected, atWar],
+  )
 
   // A phone opens on the Old World, not a thin strip; only once, so a resize keeps the pan.
   const opened = useRef(false)
@@ -369,7 +422,7 @@ export default function WorldMap({
           <g transform={transform.toString()}>
             <path
               className="sphere"
-              d={path({ type: 'Sphere' }) ?? undefined}
+              d={sphere}
               onMouseMove={(e) =>
                 onGroundHover(groundUnder(e.clientX, e.clientY) ?? null, {
                   x: e.clientX,
@@ -386,26 +439,12 @@ export default function WorldMap({
                 <path className="shelf-near" d={ground.coast} />
               </g>
             )}
-            {features?.features.map((realm, i) => (
-              <path
-                key={`${realm.properties.NAME}-${i}`}
-                className={`realm${realm === selected ? ' selected' : ''}${
-                  atWar.has(realm.properties.NAME) ? ' at-war' : ''
-                }`}
-                fill={fillOf(look, i)}
-                d={path(realm) ?? undefined}
-                onMouseMove={(e) =>
-                  onHover(realm, { x: e.clientX, y: e.clientY }, groundUnder(e.clientX, e.clientY)?.ruler)
-                }
-                onMouseLeave={() => onHover(null, { x: 0, y: 0 })}
-                onClick={() => onSelect(realm)}
-              />
-            ))}
+            {realmLayer}
 
             {/* Keyed by year so the glow plays again each time a survey comes up. */}
             <g className="gains" key={gainsYear}>
               {gains.map((gain, i) => (
-                <path key={i} className="gain" d={path(gain) ?? undefined} />
+                <path key={i} className="gain" d={gainShapes[i]} />
               ))}
             </g>
             {ground && (
