@@ -935,6 +935,11 @@ export default function App() {
           step={1}
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
+          onPointerDown={() => {
+            const root = document.documentElement
+            root.dataset.scrubbing = ''
+            addEventListener('pointerup', () => delete root.dataset.scrubbing, { once: true })
+          }}
           aria-label="Year"
         />
       </div>

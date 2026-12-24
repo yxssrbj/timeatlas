@@ -96,6 +96,8 @@
     --unclaimed;
 }
 @media (prefers-reduced-motion: reduce) { :root { transition: none; } }
+/* Each fade frame repaints the whole map; nobody sees a fade they are dragging past. */
+:root[data-scrubbing] { transition: none; }
 
 * { box-sizing: border-box; }
 
