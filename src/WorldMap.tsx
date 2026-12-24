@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { geoBounds, geoContains, geoGraticule10, geoNaturalEarth1, geoPath } from 'd3-geo'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { geoBounds, geoContains, geoNaturalEarth1, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
@@ -10,8 +10,12 @@ import Replay from './Replay.tsx'
 import { campaign, openingView } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
-import { eraOf, ERAS, fillOf } from './look.ts'
-import { fitOf, type Drawn } from './survey.ts'
+import { eraOf, ERAS } from './look.ts'
+import { fitOf, polygonsOf, type Drawn } from './survey.ts'
+import type { ProvinceShape } from './BaseMap.tsx'
+
+// deck.gl is most of the page's weight; loaded on its own, the rest of the page needn't wait.
+const BaseMap = lazy(() => import('./BaseMap.tsx'))
 import { statusOf } from './status.ts'
 import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
 
@@ -113,7 +117,6 @@ export default function WorldMap({
   onBattlePick,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
-  const svgRef = useRef<SVGSVGElement>(null)
   const { width, height } = useSize(hostRef)
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity)
   // Pointer handlers read the latest zoom here, so the realm layer needn't rebuild per frame.
@@ -132,18 +135,6 @@ export default function WorldMap({
   }, [width, height])
 
   const path = useMemo(() => (projection ? geoPath(projection) : null), [projection])
-
-  /** The paths that don't change with zoom: drawn once per resize, not per frame. */
-  const ground = useMemo(() => {
-    if (!path) return undefined
-    const [[x0, y0], [x1, y1]] = path.bounds({ type: 'Sphere' })
-    return {
-      sphere: path({ type: 'Sphere' }) ?? undefined,
-      graticule: path(geoGraticule10()) ?? undefined,
-      // scripts/build-relief.mjs draws the relief over exactly the projected sphere.
-      relief: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 },
-    }
-  }, [path])
 
   /** The survey's paths are in a fixed unit space; this one transform fits them to the screen,
    *  so neither a new survey nor a resize projects anything on the main thread. */
@@ -189,30 +180,16 @@ export default function WorldMap({
     [stops, cities, year],
   )
 
-  /** Province outlines cost more to draw than the realms do, and they only change when the
-   *  map is resized, so they are kept rather than rebuilt on every zoom. */
-  const provinceShapes = useMemo(
-    () => (provinces && path ? provinces.features.map((f) => path(f) ?? undefined) : []),
-    [provinces, path],
-  )
-
-  /** One path per ruler, not one per province: a ruler's provinces share a colour, so
-   *  joining their outlines draws the same picture while the browser repaints a hundred
-   *  shapes on each zoom instead of two thousand. */
-  const provinceFills = useMemo(() => {
-    if (snapshot === null || !provinceShapes.length) return null
-    const byRuler = new Map<string, { colour: string; d: string[] }>()
-    for (const [i, d] of provinceShapes.entries()) {
+  /** Provinces as unit-space polygons for the GPU, projected once per load (about 15ms). */
+  const provinceRings = useMemo(() => (provinces ? provinces.features.map((f) => polygonsOf(f)) : []), [provinces])
+  /** Each province in its ruler's colour for the surveyed year. */
+  const provinceShapes = useMemo((): ProvinceShape[] | undefined => {
+    if (snapshot === null || !provinceRings.length) return undefined
+    return provinceRings.flatMap((polygons, i) => {
       const ruler = rulerAt(holdings, snapshot, i)
-      if (!ruler || !d) continue
-      const land = byRuler.get(ruler[0]) ?? { colour: ruler[1], d: [] }
-      land.d.push(d)
-      byRuler.set(ruler[0], land)
-    }
-    return [...byRuler].map(([name, land]) => (
-      <path key={name} className="province" fill={land.colour} d={land.d.join(' ')} />
-    ))
-  }, [provinceShapes, holdings, snapshot])
+      return ruler ? polygons.map((rings) => ({ rings, colour: ruler[1] })) : []
+    })
+  }, [provinceRings, holdings, snapshot])
 
   const provinceBoxes = useMemo(
     () => (provinces ? provinces.features.map((f) => geoBounds(f)) : []),
@@ -222,8 +199,8 @@ export default function WorldMap({
   /** The provinces take no clicks, so the realm under the pointer keeps answering it; this
    *  asks which province lies at the same spot, so the hover card can say who held it. */
   const groundUnder = (clientX: number, clientY: number): Ground | undefined => {
-    if (!provinces || snapshot === null || !projection || !svgRef.current) return undefined
-    const box = svgRef.current.getBoundingClientRect()
+    if (!provinces || snapshot === null || !projection || !hostRef.current) return undefined
+    const box = hostRef.current.getBoundingClientRect()
     const transform = transformRef.current
     const spot = projection.invert?.([
       transform.invertX(clientX - box.left),
@@ -238,14 +215,14 @@ export default function WorldMap({
     return undefined
   }
 
-  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>(null)
+  const zoomRef = useRef<ZoomBehavior<HTMLDivElement, unknown>>(null)
 
   useEffect(() => {
-    if (!svgRef.current) return
+    if (!hostRef.current) return
     // A wheel or drag can fire several times a frame; only the last one is worth drawing.
     let frame = 0
     let next = zoomIdentity
-    const behaviour = zoom<SVGSVGElement, unknown>()
+    const behaviour = zoom<HTMLDivElement, unknown>()
       .scaleExtent([1, 24])
       .on('zoom', (event) => {
         next = event.transform
@@ -255,46 +232,29 @@ export default function WorldMap({
         })
       })
     zoomRef.current = behaviour
-    const svg = svgRef.current
-    select(svg).call(behaviour)
+    const host = hostRef.current
+    select(host).call(behaviour)
     return () => {
       cancelAnimationFrame(frame)
-      select(svg).on('.zoom', null)
+      select(host).on('.zoom', null)
     }
   }, [])
 
-  // The realm layer is built once per change of data, not per frame, so its handlers call
-  // through here to reach this render's props.
-  const live = useRef({ onHover, onSelect, groundUnder })
+  // The GPU layer is set up once, so its handlers call through here to reach this render's props.
+  const live = useRef({ onHover, onSelect, onGroundHover, groundUnder })
   useLayoutEffect(() => {
-    live.current = { onHover, onSelect, groundUnder }
+    live.current = { onHover, onSelect, onGroundHover, groundUnder }
   })
 
-  const realmLayer = useMemo(
-    () =>
-      features?.features.map((realm, i) => (
-        <path
-          key={`${realm.properties.NAME}-${i}`}
-          className={`realm${realm === selected ? ' selected' : ''}${
-            atWar.has(realm.properties.NAME) ? ' at-war' : ''
-          }`}
-          fill={fillOf(drawn, i)}
-          d={drawn?.realms[i]}
-          onMouseMove={(e) => {
-            const { onHover, groundUnder } = live.current
-            onHover(realm, { x: e.clientX, y: e.clientY }, groundUnder(e.clientX, e.clientY)?.ruler)
-          }}
-          onMouseLeave={() => live.current.onHover(null, { x: 0, y: 0 })}
-          onClick={() => live.current.onSelect(realm)}
-        />
-      )),
-    [features, drawn, selected, atWar],
+  const atWarIndex = useMemo(
+    () => new Set(features ? features.features.flatMap((f, i) => (atWar.has(f.properties.NAME) ? [i] : [])) : []),
+    [features, atWar],
   )
 
   // A phone opens on the Old World, not a thin strip; only once, so a resize keeps the pan.
   const opened = useRef(false)
   useEffect(() => {
-    const svg = svgRef.current
+    const svg = hostRef.current
     const behaviour = zoomRef.current
     if (opened.current || !projection || !path || !svg || !behaviour) return
     opened.current = true
@@ -305,7 +265,7 @@ export default function WorldMap({
 
   // Bring a searched-for realm into view, filling a comfortable part of the screen.
   useEffect(() => {
-    const svg = svgRef.current
+    const svg = hostRef.current
     const behaviour = zoomRef.current
     if (!focus || !path || !svg || !behaviour || !width || !height) return
     const [[x0, y0], [x1, y1]] = path.bounds(focus)
@@ -409,55 +369,26 @@ export default function WorldMap({
   }, [seaLabels, realmLabels, transform, width, height, k, seaDepth])
 
   return (
-    <div ref={hostRef} style={{ position: 'absolute', inset: 0 }}>
-      <svg ref={svgRef} className="map" width={width} height={height}>
-        {path && (
-          <g transform={transform.toString()}>
-            <path
-              className="sphere"
-              d={ground?.sphere}
-              onMouseMove={(e) =>
-                onGroundHover(groundUnder(e.clientX, e.clientY) ?? null, {
-                  x: e.clientX,
-                  y: e.clientY,
-                })
-              }
-              onMouseLeave={() => onGroundHover(null, { x: 0, y: 0 })}
-            />
-            {ground && (
-              <g className="underlay">
-                <path className="graticule" d={ground.graticule} />
-                {/* Shallow water: a soft light band along the coast. */}
-                <g transform={fitted}>
-                  <path className="shelf-wide" d={drawn?.coast} />
-                  <path className="shelf-near" d={drawn?.coast} />
-                </g>
-              </g>
-            )}
-            <g transform={fitted}>{realmLayer}</g>
-
-            {ground && (
-              <g className="overlay">
-                <image className="relief" href="relief.png" preserveAspectRatio="none" {...ground.relief} />
-                <g transform={fitted}>
-                  <path className="faint" d={drawn?.faint} />
-                  <path className="crisp" d={drawn?.crisp} />
-                  <path className="coast" d={drawn?.coast} />
-                </g>
-              </g>
-            )}
-
-            {/* Up close the provinces are worth seeing one by one; from far out the
-                outlines are noise, and one ruler's land should read as one block, the way
-                the realms underneath do. The class carries that, so zooming changes one
-                attribute instead of two thousand. */}
-            {provinceFills && (
-              <g className={k > 3 ? 'provinces outlined' : 'provinces'}>{provinceFills}</g>
-            )}
-
-          </g>
-        )}
-      </svg>
+    <div ref={hostRef} className="map-host" data-survey={gainsYear} style={{ position: 'absolute', inset: 0 }}>
+      <Suspense fallback={null}>
+        <BaseMap
+          drawn={drawn}
+          width={width}
+          height={height}
+          fit={fit}
+          transform={transform}
+          selected={selected && features ? features.features.indexOf(selected) : -1}
+          atWar={atWarIndex}
+          provinces={provinceShapes}
+          onRealm={(i, at) => {
+            const { onHover, onGroundHover, groundUnder } = live.current
+            if (i !== null && features) return onHover(features.features[i], at, groundUnder(at.x, at.y)?.ruler)
+            onHover(null, at)
+            onGroundHover(groundUnder(at.x, at.y) ?? null, at)
+          }}
+          onPick={(i) => features && live.current.onSelect(features.features[i])}
+        />
+      </Suspense>
       {/* What changes on a plain year step (labels, battles, glows) sits in its own layer, so
           Safari repaints that and not the coast and borders below it. */}
       <svg className="map live" width={width} height={height}>

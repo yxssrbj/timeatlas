@@ -114,11 +114,11 @@ body {
 
 /* --- map ------------------------------------------------------------- */
 
-.map { display: block; width: 100%; height: 100%; cursor: grab; }
-.map:active { cursor: grabbing; }
-/* Each map layer gets its own backing, so repainting one never repaints the other. */
-.map { will-change: transform; }
-.map.live { position: absolute; inset: 0; pointer-events: none; }
+.map-host { cursor: grab; }
+.map-host:active { cursor: grabbing; }
+/* The SVG layer of per-year marks over the GPU base (BaseMap.tsx draws the sea, realms,
+   coast, borders, relief and provinces, from the theme tokens below). */
+.map.live { display: block; position: absolute; inset: 0; pointer-events: none; will-change: transform; }
 /* Zero specificity, so rules that switch a target off still win. */
 :where(.map.live) :where(.battle-target, .find) { pointer-events: auto; }
 /* The grain tiles seamlessly (stitchTiles) at the same 1:1 scale the full-screen filter used. */
@@ -127,23 +127,6 @@ body {
   background:
     radial-gradient(ellipse 75% 75% at 50% 50%, #0000 55%, #0000008c 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.93 0 0 0 0 0.87 0 0 0 0 0.75 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23g)'/%3E%3C/svg%3E") 0 0 / 256px 256px;
-}
-
-.sphere { fill: var(--sea); }
-
-.realm {
-  stroke: var(--ink);
-  stroke-width: 0;
-  vector-effect: non-scaling-stroke;
-  transition: fill-opacity 120ms ease;
-}
-.realm:hover { fill-opacity: 0.65; }
-/* The chosen realm has to be obvious at a glance, not a slightly thicker line. */
-.realm.selected {
-  stroke-width: 2.2;
-  stroke-opacity: 1;
-  fill-opacity: 0.95;
-  filter: drop-shadow(0 0 8px #ecdfc455);
 }
 
 /* --- hover card ------------------------------------------------------ */
@@ -364,14 +347,6 @@ body {
 .battle-target { fill: transparent; cursor: pointer; }
 .battle-target:hover + .battle, .battles g:hover .battle { fill-opacity: 1; r: 4.5; }
 
-/* A country at war carries a wash and a faint heat, as the documentary atlases do it. */
-.realm.at-war {
-  stroke: #e0574a;
-  stroke-width: 1.6;
-  stroke-opacity: 0.9;
-  filter: drop-shadow(0 0 10px #d4473c66);
-}
-
 .wars {
   position: absolute;
   left: 1.2rem; bottom: 1.4rem;
@@ -471,13 +446,6 @@ body {
   padding-left: 0.65rem;
 }
 
-/* Provinces sit over the realms as a wash of colour, and take no clicks: the map
-   underneath keeps answering the pointer exactly as it did before. */
-.provinces { pointer-events: none; }
-/* A non-scaling stroke keeps its width through any zoom without redrawing the paths. */
-.province { fill-opacity: 0.55; stroke: none; vector-effect: non-scaling-stroke; }
-.provinces.outlined .province { stroke: #0d0b0799; stroke-width: 0.4px; }
-
 .years .layer {
   padding: 0.12rem 0.5rem;
   font: inherit;
@@ -492,16 +460,6 @@ body {
 .years .layer:hover { color: var(--ink); }
 .years .layer[aria-pressed='true'] { color: var(--gold); border-color: var(--gold); }
 
-/* --- the ground: graticule, shallow water, relief, borders ----------- */
-.underlay, .overlay { pointer-events: none; }
-.underlay path, .overlay path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.graticule { stroke: #b9c7cf; stroke-opacity: 0.06; stroke-width: 0.5; }
-.shelf-wide { stroke: var(--shelf); stroke-width: 11; stroke-opacity: 0.18; }
-.shelf-near { stroke: var(--shelf); stroke-width: 4; stroke-opacity: 0.35; }
-.relief { opacity: var(--relief); }
-.overlay .faint { stroke: var(--line); stroke-width: 0.4; stroke-opacity: 0.4; }
-.overlay .crisp { stroke: var(--line); stroke-width: 1; stroke-opacity: 0.85; }
-.overlay .coast { stroke: var(--coast); stroke-width: 0.7; stroke-opacity: var(--coast-o); }
 
 /* --- breakthroughs -----------------------------------------------------
    Icons in the era's own accent, which fade in at their year and out with their era. */

@@ -1,4 +1,4 @@
-import { geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoNaturalEarth1, geoPath, geoStream, type GeoPermissibleObjects } from 'd3-geo'
 import type { Gain, RealmFeatures } from './borders'
 import { lookOf } from './look.ts'
 
@@ -7,33 +7,74 @@ import { lookOf } from './look.ts'
 const UNIT = 1000
 const unit = geoNaturalEarth1().scale(UNIT).translate([0, 0])
 
-/** A survey ready to draw: SVG paths in unit space, label spots, and each realm's hue. */
+/** A survey ready to draw, in unit space: shapes and lines for the GPU, the land each realm
+ *  took as SVG paths for the glow above it, label spots, and each realm's hue. */
 export type Drawn = {
-  realms: (string | undefined)[]
   gains: (string | undefined)[]
-  coast: string
-  crisp: string
-  faint: string
   /** Where realm i's label could go, and how much room (unit area) its shape has. */
   spots: { i: number; x: number; y: number; room: number }[]
   hue: number[]
+  /** One entry per polygon, outer ring first, then its holes. */
+  shapes: { i: number; rings: number[][][] }[]
+  lines: { coast: number[][][]; crisp: number[][][]; faint: number[][][] }
+}
+
+/** Every ring or line of an object, projected (and clipped) into unit space. */
+export function ringsOf(object: GeoPermissibleObjects): number[][][] {
+  const out: number[][][] = []
+  let ring: number[][] = []
+  geoStream(object, unit.stream({
+    point: (x, y) => void ring.push([x, y]),
+    lineStart: () => void (ring = []),
+    lineEnd: () => void (ring.length > 1 && out.push(ring)),
+    polygonStart: () => {},
+    polygonEnd: () => {},
+    sphere: () => {},
+  }))
+  return out
+}
+
+const area = (r: number[][]) => {
+  let a = 0
+  for (let j = 0, k = r.length - 1; j < r.length; k = j++) a += (r[k][0] - r[j][0]) * (r[k][1] + r[j][1])
+  return a / 2
+}
+const inside = ([x, y]: number[], r: number[][]) => {
+  let c = false
+  for (let j = 0, k = r.length - 1; j < r.length; k = j++)
+    if (r[j][1] > y !== r[k][1] > y && x < ((r[k][0] - r[j][0]) * (y - r[j][1])) / (r[k][1] - r[j][1]) + r[j][0]) c = !c
+  return c
+}
+
+/** Clipping can split a polygon, so rings are sorted back into polygons: the biggest ring's
+ *  winding marks outer rings, and each hole joins the smallest outer ring around it. */
+export function polygonsOf(object: GeoPermissibleObjects): number[][][][] {
+  const rings = ringsOf(object).filter((r) => r.length > 2)
+  if (!rings.length) return []
+  const areas = rings.map(area)
+  const sign = Math.sign(areas.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)))
+  const outers = rings.flatMap((r, j) => (Math.sign(areas[j]) === sign ? [{ r, a: Math.abs(areas[j]), holes: [] as number[][][] }] : []))
+  rings.forEach((r, j) => {
+    if (Math.sign(areas[j]) === sign) return
+    const home = outers.filter((o) => inside(r[0], o.r)).sort((p, q) => p.a - q.a)[0]
+    home?.holes.push(r)
+  })
+  return outers.map((o) => [o.r, ...o.holes])
 }
 
 export function drawSurvey(features: RealmFeatures, gains: Gain[]): Drawn {
   const path = geoPath(unit)
   const look = lookOf(features)
   return {
-    realms: features.features.map((f) => path(f) ?? undefined),
     gains: gains.map((g) => path(g) ?? undefined),
-    coast: path(look.coast) ?? '',
-    crisp: path(look.crisp) ?? '',
-    faint: path(look.faint) ?? '',
     spots: features.features.flatMap((f, i) => {
       const room = path.area(f)
       const [x, y] = path.centroid(f)
       return !room || Number.isNaN(x) ? [] : [{ i, x, y, room }]
     }),
     hue: look.hue,
+    shapes: features.features.flatMap((f, i) => polygonsOf(f).map((rings) => ({ i, rings }))),
+    lines: { coast: ringsOf(look.coast), crisp: ringsOf(look.crisp), faint: ringsOf(look.faint) },
   }
 }
 

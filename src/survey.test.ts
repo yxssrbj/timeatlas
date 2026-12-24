@@ -15,24 +15,17 @@ const sized = geoNaturalEarth1().fitExtent([[8, 8], [width - 8, height - 8]], { 
 const fit = fitOf(width, height)
 const toScreen = ([x, y]: number[]) => [fit.x + fit.k * x, fit.y + fit.k * y]
 
-/** The [x0, y0, x1, y1] box of every coordinate pair in an SVG path string. */
-function bounds(d: string) {
-  const n = d.match(/-?\d+(\.\d+)?(e-?\d+)?/g)!.map(Number)
-  const xs = n.filter((_, i) => i % 2 === 0)
-  const ys = n.filter((_, i) => i % 2 === 1)
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
-}
-
 test('drawn shapes, fitted to the screen, land where the sized projection put them', () => {
   const path = geoPath(sized)
   let checked = 0
   features.features.forEach((f, i) => {
-    const want = path(f)
-    if (!want || !drawn.realms[i]) return
-    const [x0, y0, x1, y1] = bounds(drawn.realms[i]!)
-    const got = [...toScreen([x0, y0]), ...toScreen([x1, y1])]
-    const expected = bounds(want)
-    got.forEach((v, j) => assert.ok(Math.abs(v - expected[j]) < 0.75, `realm ${i}: ${got} vs ${expected}`))
+    const points = drawn.shapes.filter((s) => s.i === i).flatMap((s) => s.rings.flat())
+    if (!points.length || !path(f)) return
+    const xs = points.map((p) => toScreen(p)[0])
+    const ys = points.map((p) => toScreen(p)[1])
+    const got = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+    const [[x0, y0], [x1, y1]] = path.bounds(f)
+    ;[x0, y0, x1, y1].forEach((v, j) => assert.ok(Math.abs(v - got[j]) < 0.75, `realm ${i}: ${got} vs ${[x0, y0, x1, y1]}`))
     checked++
   })
   assert.ok(checked > 500, `only ${checked} realms compared`)
@@ -52,5 +45,14 @@ test('label spots scale with the fit', () => {
 test('the hues and border lines are the ones lookOf picks', () => {
   const look = lookOf(features)
   assert.deepEqual(drawn.hue, look.hue)
-  for (const kind of ['coast', 'crisp', 'faint'] as const) assert.ok(drawn[kind].length > 1000, kind)
+  for (const kind of ['coast', 'crisp', 'faint'] as const) assert.ok(drawn.lines[kind].length > 10, kind)
+})
+
+test('the shapes cover the same ground as the realms, holes cut out', () => {
+  const path = geoPath(sized)
+  const ringArea = (r: number[][]) =>
+    Math.abs(r.reduce((a, p, j) => { const q = r[(j + 1) % r.length]; return a + p[0] * q[1] - q[0] * p[1] }, 0) / 2)
+  const total = drawn.shapes.reduce((a, { rings }) => a + ringArea(rings[0]) - rings.slice(1).reduce((h, r) => h + ringArea(r), 0), 0)
+  const want = features.features.reduce((a, f) => a + path.area(f), 0)
+  assert.ok(Math.abs(total * fit.k * fit.k - want) / want < 0.002, `${total * fit.k * fit.k} vs ${want}`)
 })
