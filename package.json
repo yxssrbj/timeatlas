@@ -17,7 +17,8 @@
     "crosswalk": "node scripts/build-crosswalk.mjs",
     "provinces": "./scripts/fetch-provinces.sh",
     "relief": "./scripts/fetch-relief.sh",
-    "narration": "npm i --no-save --no-audit --no-fund kokoro-js && node scripts/build-narration.mjs"
+    "narration": "npm i --no-save --no-audit --no-fund kokoro-js && node scripts/build-narration.mjs",
+    "bench:map": "npm i --no-save --no-audit --no-fund playwright && node scripts/bench-map.mjs"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",
