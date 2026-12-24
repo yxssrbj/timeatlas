@@ -7,3 +7,7 @@
 - **Zoom must not re-render data layers.** d3-zoom fires several events per
   frame; project shapes once per resize, memoise layers, and read the live
   transform from a ref in pointer handlers. (2026-12-24)
+- **Survey geometry is projected in unit space.** `src/survey.ts` projects at
+  a fixed scale and `fitOf` maps it to the screen with one SVG transform, so
+  new surveys and resizes never reproject on the main thread. Anything drawn
+  from the sized `projection` must stay consistent with `fitOf`. (2026-12-24)
