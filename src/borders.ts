@@ -81,32 +81,35 @@ export const snapshotYears = (): Promise<number[]> =>
 export const nearestSnapshot = (year: number, snapshots: number[]): number =>
   snapshots.reduce((best, y) => (Math.abs(y - year) < Math.abs(best - year) ? y : best))
 
+/** Public data lives at the site root; a worker's own URL is elsewhere, so spell it out. */
+const data = (file: string) => `${import.meta.env?.BASE_URL ?? '/'}${file}`
+
+/** A snapshot's topology as realms: wound the right way, with every name filled in. */
+export function realmsOf(topo: any): RealmFeatures {
+  const fc = feature(topo, topo.objects[Object.keys(topo.objects)[0]]) as unknown as RealmFeatures
+  // The source leaves NAME/SUBJECTO null on some polygons; fill them once here so
+  // every consumer can treat them as strings.
+  for (const f of fc.features) {
+    fixWinding(f)
+    const p = f.properties
+    p.NAME = p.NAME || p.SUBJECTO || 'Unclaimed'
+    p.SUBJECTO = p.SUBJECTO || p.NAME
+    p.wikipedia = p.wikipedia || ''
+  }
+  return fc
+}
+
 const cache = new Map<number, Promise<RealmFeatures>>()
 
 export function loadSnapshot(year: number): Promise<RealmFeatures> {
   let pending = cache.get(year)
   if (!pending) {
-    pending = fetch(`borders/${year}.json`)
+    pending = fetch(data(`borders/${year}.json`))
       .then((r) => {
         if (!r.ok) throw new Error(`borders/${year}.json: ${r.status}`)
         return r.json()
       })
-      .then((topo) => {
-        const fc = feature(
-          topo,
-          topo.objects[Object.keys(topo.objects)[0]],
-        ) as unknown as RealmFeatures
-        // The source leaves NAME/SUBJECTO null on some polygons; fill them once here so
-        // every consumer can treat them as strings.
-        for (const f of fc.features) {
-          fixWinding(f)
-          const p = f.properties
-          p.NAME = p.NAME || p.SUBJECTO || 'Unclaimed'
-          p.SUBJECTO = p.SUBJECTO || p.NAME
-          p.wikipedia = p.wikipedia || ''
-        }
-        return fc
-      })
+      .then(realmsOf)
     cache.set(year, pending)
   }
   return pending
@@ -121,7 +124,7 @@ export type Gain = Feature<
 
 /** The gains are a flourish: if they fail to load, the map just doesn't glow. */
 export const loadGains = (year: number): Promise<Gain[]> =>
-  fetch(`borders/gains/${year}.json`)
+  fetch(data(`borders/gains/${year}.json`))
     .then((r) => r.json())
     .then((topo) => (feature(topo, topo.objects[Object.keys(topo.objects)[0]]) as unknown as FeatureCollection<Geometry, Gain['properties']>).features)
     .catch(() => [])
