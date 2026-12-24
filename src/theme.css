@@ -116,6 +116,11 @@ body {
 
 .map { display: block; width: 100%; height: 100%; cursor: grab; }
 .map:active { cursor: grabbing; }
+/* Each map layer gets its own backing, so repainting one never repaints the other. */
+.map { will-change: transform; }
+.map.live { position: absolute; inset: 0; pointer-events: none; }
+/* Zero specificity, so rules that switch a target off still win. */
+:where(.map.live) :where(.battle-target, .find) { pointer-events: auto; }
 /* The grain tiles seamlessly (stitchTiles) at the same 1:1 scale the full-screen filter used. */
 .paper {
   position: absolute; inset: 0; pointer-events: none;

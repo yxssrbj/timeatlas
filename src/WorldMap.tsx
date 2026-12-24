@@ -436,10 +436,6 @@ export default function WorldMap({
             )}
             <g transform={fitted}>{realmLayer}</g>
 
-            {/* Keyed by year so the glow plays again each time a survey comes up. */}
-            <g className="gains" key={gainsYear} transform={fitted}>
-              {drawn?.gains.map((d, i) => <path key={i} className="gain" d={d} />)}
-            </g>
             {ground && (
               <g className="overlay">
                 <image className="relief" href="relief.png" preserveAspectRatio="none" {...ground.relief} />
@@ -459,6 +455,18 @@ export default function WorldMap({
               <g className={k > 3 ? 'provinces outlined' : 'provinces'}>{provinceFills}</g>
             )}
 
+          </g>
+        )}
+      </svg>
+      {/* What changes on a plain year step (labels, battles, glows) sits in its own layer, so
+          Safari repaints that and not the coast and borders below it. */}
+      <svg className="map live" width={width} height={height}>
+        {path && (
+          <g transform={transform.toString()}>
+            {/* Keyed by year so the glow plays again each time a survey comes up. */}
+            <g className="gains" key={gainsYear} transform={fitted}>
+              {drawn?.gains.map((d, i) => <path key={i} className="gain" d={d} />)}
+            </g>
             <g className={still ? 'battles quiet' : 'battles'}>
               {battles.map((battle) => {
                 const at = projection?.([battle.lon, battle.lat])
