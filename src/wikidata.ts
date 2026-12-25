@@ -26,7 +26,7 @@ export type Page = { title: string; qid?: string; extract?: string; thumbnail?: 
 
 /** The Wikidata half: slower queries, filled in behind the page. */
 /** Intro extracts for several articles in one call, keyed by the title asked for. */
-async function wikipediaExtracts(titles: string[]): Promise<Map<string, string>> {
+async function wikipediaExtracts(titles: string[], sentences = 2): Promise<Map<string, string>> {
   const out = new Map<string, string>()
   if (!titles.length) return out
   const params = new URLSearchParams({
@@ -37,7 +37,7 @@ async function wikipediaExtracts(titles: string[]): Promise<Map<string, string>>
     prop: 'extracts',
     exintro: '1',
     explaintext: '1',
-    exsentences: '2',
+    exsentences: String(sentences),
     exlimit: 'max',
     titles: titles.join('|'),
   })
@@ -346,15 +346,23 @@ export async function loadSummary(qid: string): Promise<string | undefined> {
   const key = `summary|${qid}`
   let pending = details.get(key) as Promise<string | undefined> | undefined
   if (!pending) {
-    pending = articleTitles([qid]).then(async (titles) => {
-      const title = titles.get(qid)
-      // No article: Wikidata's own one-liner beats an empty panel.
-      if (!title) return blurbs.get(qid)
-      return (await wikipediaExtracts([title])).get(title) ?? blurbs.get(qid)
-    })
+    pending = loadSummaries([qid]).then((found) => found.get(qid))
     details.set(key, pending)
   }
   return pending
+}
+
+/** The same for several items at once, at most 20: Wikipedia sends no more extracts a call. */
+export async function loadSummaries(qids: string[], sentences?: number): Promise<Map<string, string>> {
+  const titles = await articleTitles(qids)
+  const extracts = await wikipediaExtracts([...titles.values()], sentences)
+  const out = new Map<string, string>()
+  for (const qid of qids) {
+    // No article: Wikidata's own one-liner beats an empty panel.
+    const summary = extracts.get(titles.get(qid) ?? '') ?? blurbs.get(qid)
+    if (summary) out.set(qid, summary)
+  }
+  return out
 }
 
 /** Rulers and events are fetched apart so each shows the moment it lands. Every ruler on

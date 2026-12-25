@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { couldBeRealm, rulersAt } from './wikidata.ts'
+import { couldBeRealm, loadSummaries, rulersAt } from './wikidata.ts'
 
 test('picks the ruler whose reign covers the year', () => {
   const all = [
@@ -78,4 +78,25 @@ test('peoples with no dates and a plain description are kept', () => {
     '',
   ])
     assert.equal(couldBeRealm({ description }, 1700), true, description)
+})
+
+test('summaries for many items come from one lookup each at Wikidata and Wikipedia', async (t) => {
+  const asked: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    asked.push(new URL(url).hostname)
+    return Response.json(
+      url.includes('wikidata.org')
+        ? {
+            entities: {
+              Q1: { sitelinks: { enwiki: { title: 'Borodino' } }, descriptions: { en: { value: 'a battle' } } },
+              Q2: { descriptions: { en: { value: 'siege of 1812' } } },
+              Q3: {},
+            },
+          }
+        : { query: { pages: { 1: { title: 'Borodino', extract: 'The Battle of Borodino was fought.' } } } },
+    )
+  })
+  const found = await loadSummaries(['Q1', 'Q2', 'Q3'])
+  assert.deepEqual([...found], [['Q1', 'The Battle of Borodino was fought.'], ['Q2', 'siege of 1812']])
+  assert.deepEqual(asked, ['www.wikidata.org', 'en.wikipedia.org'])
 })
