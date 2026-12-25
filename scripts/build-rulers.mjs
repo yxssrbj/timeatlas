@@ -49,7 +49,8 @@ for (const year of years) {
   for (const [province, values] of Object.entries(areas)) {
     const id = Array.isArray(values) ? values[0] : undefined
     const seat = at.get(province)
-    if (!id) continue
+    // "XXX" is Chronas' placeholder for land nobody held, which our format writes as 0.
+    if (!id || id === 'XXX') continue
     if (seat === undefined) {
       unknown++
       continue
