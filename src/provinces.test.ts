@@ -47,11 +47,12 @@ test('shapes that share a name share its owner, in every year', () => {
   const topo = read('provinces.json')
   const names: string[] = topo.objects.provinces.geometries.map((g: { properties: { name: string } }) => g.properties.name)
   const { held }: { held: Record<string, number[]> } = read('rulers.json')
+  // Chronas calls two lands Nis; Bulgaria's was never Serbia's (scripts/correct-rulers.mjs).
   const split = new Set<string>()
   for (const row of Object.values(held)) {
     const owner = new Map<string, number>()
     names.forEach((name, i) => {
-      if (owner.has(name) && owner.get(name) !== row[i]) split.add(name)
+      if (name !== 'Nis' && owner.has(name) && owner.get(name) !== row[i]) split.add(name)
       owner.set(name, row[i])
     })
   }
@@ -116,5 +117,44 @@ test('every modern province has an owner and sits inside it on the country map',
       if (under.join() !== owner) wrong.push(`${f.properties!.name}: ${owner}, drawn in ${under}`)
     })
     assert.deepEqual(wrong, [], `${year}`)
+  }
+})
+
+test('no state still holds land long after it ended', () => {
+  const { rulers, held }: { rulers: [string, string][]; held: Record<string, number[]> } = read('rulers.json')
+  const ended: [string, number][] = [
+    ['Mughal', 1857], ['Bengal Sultanate', 1576], ['毛利', 1871], ['Uesugi', 1871], ['Spanish Empire', 1900],
+    ['austria-hungary', 1918], ['Ottoman Empire', 1922], ['Bukhara', 1920], ['Russia', 1922], ['Serbia and Montenegro', 1900], ['Persia', 1935],
+  ]
+  const late = ended.flatMap(([name, end]) =>
+    [1914, 1920, 1930, 1938, 1945, 1960].filter((year) => year > end && held[year].some((slot) => rulers[slot - 1]?.[0] === name)).map((year) => `${name} in ${year}`),
+  )
+  assert.deepEqual(late, [])
+})
+
+test('provinces Chronas gives to the wrong country from 1914 on are put right', () => {
+  const { rulers, held }: { rulers: [string, string][]; held: Record<string, number[]> } = read('rulers.json')
+  const shapes = shapesOf('provinces.json')
+  for (const [place, point, name, owners] of [
+    ['Kabul', [69.2, 34.6], undefined, { 1914: 'Emirate of Afghanistan', 1960: 'Kingdom of Afghanistan' }],
+    ['Peshawar', [71.6, 34], undefined, { 1914: 'United Kingdom', 1960: 'Pakistan' }],
+    ['Flores', [-89.9, 16.9], undefined, { 1914: 'Guatemala', 1960: 'Guatemala' }],
+    ['Sivas', [37, 39.7], undefined, { 1914: 'Ottoman Empire', 1930: 'Turkey', 1960: 'Turkey' }],
+    ['Brno', [16.6, 49.2], undefined, { 1914: 'austria-hungary', 1920: 'Czechoslovakia', 1938: 'Czechoslovakia' }],
+    ['Vienna', [16.3, 48.3], undefined, { 1920: 'Austria', 1938: 'ALEMANIA NAZImo', 1960: 'Austria' }],
+    ['Khiva', [60.4, 41.4], undefined, { 1930: 'Union of Soviet Socialist Republics' }],
+    ['Halifax', [-63.3, 44.9], undefined, { 1914: 'Canada', 1960: 'Canada' }],
+    ['Asmara', [38.9, 15.3], undefined, { 1914: 'Italy', 1945: 'United Kingdom', 1960: 'Ethiopia' }],
+    ['Tripoli', [13.2, 32.6], undefined, { 1938: 'Italy', 1945: 'United Kingdom', 1960: 'Libya' }],
+    ['Sabha', [14.4, 27], undefined, { 1945: 'France' }],
+    ['Lae', [146.5, -6.9], undefined, { 1960: 'Australia' }],
+    ['Sofia', [23.3, 42.6], undefined, { 1914: 'Bulgaria', 1960: 'Bulgaria' }],
+    ['Leskovac', [21.9, 43], undefined, { 1914: 'Serbia', 1960: 'Yugoslavia' }],
+    // Chronas' Adrar is far north of the real one, on Tiris Zemmour.
+    ['Zouerat', [-9.4, 24.5], 'Tiris Zemmour', { 1914: 'France', 1960: 'Mauritania' }],
+  ] as [string, [number, number], string | undefined, Record<number, string>][]) {
+    const i = shapes.findIndex((f) => f.geometry && geoContains(f, point))
+    if (name) assert.equal(shapes[i]?.properties!.name, name, place)
+    for (const [year, owner] of Object.entries(owners)) assert.equal(rulers[held[year][i] - 1]?.[0], owner, `${place} in ${year}`)
   }
 })

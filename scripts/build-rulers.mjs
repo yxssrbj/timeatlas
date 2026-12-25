@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { RENAMED } from './correct-rulers.mjs'
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public')
 const API = 'https://api.chronas.org/v1'
@@ -30,7 +31,8 @@ const topo = JSON.parse(readFileSync(join(PUBLIC, 'provinces.json'), 'utf8'))
 const order = topo.objects[Object.keys(topo.objects)[0]].geometries.map((g) => g.properties.name)
 // Chronas names an owner once however many shapes share the name (islands, split lands).
 const at = new Map()
-order.forEach((name, i) => at.set(name, [...(at.get(name) ?? []), i]))
+const chronasName = Object.fromEntries(Object.entries(RENAMED).map(([theirs, ours]) => [ours, theirs]))
+order.map((name) => chronasName[name] ?? name).forEach((name, i) => at.set(name, [...(at.get(name) ?? []), i]))
 
 const index = new Map()
 const rulers = []

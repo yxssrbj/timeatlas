@@ -21,7 +21,8 @@ minutes), then `public/battle-facts.json`, who fought each battle, who won and w
 read from the fact box of its Wikipedia article; `npm run crosswalk` rebuilds `public/borders/realms.json`, which says which
 Wikidata item each realm name is, so the detail panel never has to guess from the name;
 `npm run provinces` rebuilds `public/provinces.json` and `public/rulers.json`, the province
-shapes and who held each one in each snapshot year;
+shapes and who held each one in each snapshot year, with our sourced fixes for 1914 to 1960
+(`scripts/correct-rulers.mjs`);
 `npm run regions` rebuilds `public/regions.json` and `public/region-rulers.json`, today's
 provinces for the maps of 1994 and 2012, and redraws those two maps' borders along them;
 `npm run relief` rebuilds

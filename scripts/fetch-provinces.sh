@@ -23,4 +23,5 @@ npx -y mapshaper -i "$TMP/provinces.geojson" \
 
 "$(dirname "$0")/fit-coast.sh" "$OUT/provinces.json"
 node "$(dirname "$0")/build-rulers.mjs"
+node "$(dirname "$0")/correct-rulers.mjs"
 echo "done → $OUT/provinces.json, $OUT/rulers.json"
