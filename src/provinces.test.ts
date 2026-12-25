@@ -38,3 +38,18 @@ test('a long name takes its tone from all the ground it crosses', async () => {
   assert.equal(toneAcross([yellow, purple, purple, purple]), 'on-dark')
   assert.equal(toneAcross([yellow, yellow, yellow, purple]), 'on-light')
 })
+
+test('shapes that share a name share its owner, in every year', () => {
+  const topo = read('provinces.json')
+  const names: string[] = topo.objects.provinces.geometries.map((g: { properties: { name: string } }) => g.properties.name)
+  const { held }: { held: Record<string, number[]> } = read('rulers.json')
+  const split = new Set<string>()
+  for (const row of Object.values(held)) {
+    const owner = new Map<string, number>()
+    names.forEach((name, i) => {
+      if (owner.has(name) && owner.get(name) !== row[i]) split.add(name)
+      owner.set(name, row[i])
+    })
+  }
+  assert.deepEqual([...split], [])
+})

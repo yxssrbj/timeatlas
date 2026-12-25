@@ -28,7 +28,9 @@ const meta = unwrap(await get(`${API}/metadata/ruler`))
 // The order the shapes are drawn in is the order a year's holders are listed in.
 const topo = JSON.parse(readFileSync(join(PUBLIC, 'provinces.json'), 'utf8'))
 const order = topo.objects[Object.keys(topo.objects)[0]].geometries.map((g) => g.properties.name)
-const at = new Map(order.map((name, i) => [name, i]))
+// Chronas names an owner once however many shapes share the name (islands, split lands).
+const at = new Map()
+order.forEach((name, i) => at.set(name, [...(at.get(name) ?? []), i]))
 
 const index = new Map()
 const rulers = []
@@ -48,10 +50,10 @@ for (const year of years) {
   let unknown = 0
   for (const [province, values] of Object.entries(areas)) {
     const id = Array.isArray(values) ? values[0] : undefined
-    const seat = at.get(province)
+    const seats = at.get(province)
     // "XXX" is Chronas' placeholder for land nobody held, which our format writes as 0.
     if (!id || id === 'XXX') continue
-    if (seat === undefined) {
+    if (!seats) {
       unknown++
       continue
     }
@@ -63,8 +65,8 @@ for (const year of years) {
       const entry = meta[id]
       rulers.push(entry ? [entry[0], entry[1]] : [id, 'rgb(130,130,130)'])
     }
-    row[seat] = slot
-    count++
+    for (const seat of seats) row[seat] = slot
+    count += seats.length
   }
   held[year] = row
   console.log(`  ${year}: ${count} provinces held${unknown ? `, ${unknown} named provinces we have no shape for` : ''}`)
