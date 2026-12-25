@@ -21,3 +21,5 @@
 - **In Safari, one SVG repaints as a whole.** Anything that changes per year
   step must live in a separate layer from the coast and borders, or each
   small change repaints all the geometry. (2026-12-24)
+- **Bench only on an idle machine.** A loaded machine made every frame
+  slow, even pan and zoom that passed before. Close other apps first.

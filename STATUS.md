@@ -11,5 +11,10 @@
   glows) live in their own SVG layer. `npm run bench:map` now runs WebKit at
   Retina with every layer on. Pan/zoom pass; the slider still drops a frame
   at most survey-year switches (next: zoom-based border detail).
+- **GPU base map (2026-12-25):** sea, realms, provinces, coasts and relief
+  draw with deck.gl (`src/BaseMap.tsx`); the SVG keeps only per-year marks.
+  `npm run e2e:map` passes 10/10. Parked: a rare 70-160ms freeze on far
+  slider jumps. JS stays under 25ms per jump; deck's widget manager forces
+  a page layout each redraw (`getCanvasBounds`). Re-bench when idle.
 - **Open:** deploy a public build (record narration first); launch clip
   and OG preview image.
