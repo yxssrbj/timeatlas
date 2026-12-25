@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import SearchBar from './SearchBar'
 import WorldMap, { type RealmFeature } from './WorldMap'
-import { loadHoldings, loadProvinces, type Holdings, type ProvinceFeatures } from './provinces.ts'
+import { loadAtlas, MODERN, type Atlas } from './provinces.ts'
 import {
   biggestNamed,
   nearestSnapshot,
@@ -382,23 +382,30 @@ export default function App() {
   // The province layer is heavier than the rest of the map put together, so nothing is
   // fetched until someone asks to see it.
   const [provincesOn, setProvincesOn] = useState(false)
-  const [provinces, setProvinces] = useState<ProvinceFeatures>()
-  const [holdings, setHoldings] = useState<Holdings>()
+  const modern = shown !== null && shown >= MODERN
+  const [atlases, setAtlases] = useState<{ old?: Atlas; modern?: Atlas }>({})
+  const atlas = modern ? atlases.modern : atlases.old
 
   useEffect(() => {
-    if (!provincesOn || provinces) return
+    if (!provincesOn) return
     let current = true
-    Promise.all([loadProvinces(), loadHoldings()])
-      .then(([shapes, held]) => {
-        if (!current) return
-        setProvinces(shapes)
-        setHoldings(held)
+    const fetchInto = (which: boolean) =>
+      loadAtlas(which).then((got) => {
+        const key = which ? 'modern' : 'old'
+        if (current) setAtlases((had) => (had[key] ? had : { ...had, [key]: got }))
       })
-      .catch(() => current && setProvincesOn(false))
+    // The set on screen first, then the other, so sliding across 1994 has nothing to wait for.
+    fetchInto(modern)
+      .catch((e) => {
+        console.error('provinces:', e)
+        if (current) setProvincesOn(false)
+      })
+      .then(() => fetchInto(!modern))
+      .catch((e) => console.error('provinces:', e))
     return () => {
       current = false
     }
-  }, [provincesOn, provinces])
+  }, [provincesOn, modern])
 
   return (
     <div className={battle || chosenWar || selected || found ? 'app reading' : 'app'}>
@@ -427,8 +434,8 @@ export default function App() {
         cities={cities}
         spot={spot?.year === year ? spot : null}
         gainsYear={loaded?.year}
-        provinces={provincesOn ? provinces : undefined}
-        holdings={holdings}
+        atlas={provincesOn ? atlas : undefined}
+        atlases={provincesOn ? atlases : undefined}
         snapshot={shown}
         onHover={(realm, at, ruler) =>
           setHover(

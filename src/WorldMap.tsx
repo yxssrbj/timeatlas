@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { geoBounds, geoContains, geoPath } from 'd3-geo'
+import { geoContains, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
@@ -11,13 +11,13 @@ import { campaign, openingView } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, ERAS } from './look.ts'
-import { boxOf, fitOf, halves, polygonsOf, realmAt, roomFor, worldIn, type Drawn } from './survey.ts'
-import type { ProvinceShape } from './BaseMap.tsx'
+import { boxOf, fitOf, halves, realmAt, roomFor, worldIn, type Drawn } from './survey.ts'
+import type { ProvinceLayer } from './BaseMap.tsx'
 
 // deck.gl is most of the page's weight; loaded on its own, the rest of the page needn't wait.
 const BaseMap = lazy(() => import('./BaseMap.tsx'))
 import { statusOf } from './status.ts'
-import { inBounds, rulerAt, toneAcross, type Holdings, type ProvinceFeatures } from './provinces.ts'
+import { inBounds, ownYear, rulerAt, toneAcross, type Atlas } from './provinces.ts'
 import { usePalette } from './palette.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
@@ -97,8 +97,9 @@ type Props = {
   /** The survey year, so the land it took (in `drawn`) glows once when it comes up. */
   gainsYear: number | undefined
   /** The province layer, loaded only once someone turns it on. */
-  provinces: ProvinceFeatures | undefined
-  holdings: Holdings | undefined
+  atlas: Atlas | undefined
+  /** Both sets of provinces, once loaded, so the GPU can hold the one not on screen. */
+  atlases: { old?: Atlas; modern?: Atlas } | undefined
   /** The surveyed year the provinces are coloured for — not the year on the slider. */
   snapshot: number | null
   /** Whether to show the breakthroughs, and the one whose card is open. */
@@ -134,8 +135,8 @@ export default function WorldMap({
   cities,
   spot,
   gainsYear,
-  provinces,
-  holdings,
+  atlas,
+  atlases,
   snapshot,
   onHover,
   onGroundHover,
@@ -236,25 +237,16 @@ export default function WorldMap({
     [stops, cities, year],
   )
 
-  /** Provinces as unit-space polygons for the GPU, projected once per load (about 15ms). */
-  const provinceRings = useMemo(() => (provinces ? provinces.features.map((f) => polygonsOf(f)) : []), [provinces])
-  /** Where each province's name would go; names don't change by year, so this runs once per load. */
-  const provinceSpots = useMemo(() => {
-    if (!provinces || !path) return []
-    return provinces.features.flatMap((f, i) => {
-      // Chronas names one shape with its "XXX" placeholder; it has no name to show.
-      if (f.properties.name === 'XXX') return []
-      const room = path.area(f)
-      const [x, y] = path.centroid(f)
-      return !room || Number.isNaN(x) ? [] : [{ i, name: f.properties.name, x, y, room }]
-    })
-  }, [provinces, path])
+  /** Where each province's name would go on this screen. */
+  const provinceSpots = useMemo(
+    () => (atlas?.drawn.spots ?? []).map((s) => ({ ...s, x: fit.x + s.x * fit.k, y: fit.y + s.y * fit.k, room: s.room * fit.k ** 2 })),
+    [atlas, fit],
+  )
   const palette = usePalette()
-  /** Provinces as flat pieces, for the same cheap point test the realms use. */
-  const provincePieces = useMemo(() => provinceRings.flatMap((polygons, i) => polygons.map((rings) => ({ i, rings }))), [provinceRings])
+  const provincePieces = atlas?.drawn.pieces
   /** The realm under each province label's fixed spot. Country labels sample spots that move
    *  with zoom, so those aren't kept. */
-  const under = useMemo(() => new Map<number, number>(), [drawn])
+  const under = useMemo(() => new Map<number, number>(), [drawn, atlas])
   /** What a label sees at one spot: the province's colour over the realm below, darkened by the
    *  paper's rim. A province label passes its own province, skipping that lookup. */
   const groundAt = (x: number, y: number, known?: number) => {
@@ -267,30 +259,27 @@ export default function WorldMap({
       realm = drawn ? realmAt(drawn.shapes, unit) : -1
       if (known !== undefined) under.set(known, realm)
     }
-    const province = known ?? realmAt(provincePieces, unit)
+    const province = known ?? (provincePieces ? realmAt(provincePieces, unit) : -1)
     const hue = realm >= 0 ? drawn?.hue[realm] ?? -1 : -1
     const ground = palette?.rgba[hue >= 0 ? `hue-${hue + 1}` : 'unclaimed'].slice(0, 3)
-    const colour = snapshot === null || province < 0 ? undefined : rulerAt(holdings, snapshot, province)?.[1]
+    const colour = snapshot === null || province < 0 ? undefined : rulerAt(atlas?.holdings, snapshot, province)?.[1]
     return { colour, ground, shade }
   }
-  /** Each province in its ruler's colour for the surveyed year. */
-  const provinceShapes = useMemo((): ProvinceShape[] | undefined => {
-    if (snapshot === null || !provinceRings.length) return undefined
-    return provinceRings.flatMap((polygons, i) => {
-      const ruler = rulerAt(holdings, snapshot, i)
-      return ruler ? polygons.map((rings) => ({ rings, colour: ruler[1] })) : []
+  /** Each province in its ruler's colour for the surveyed year. The shapes never change, so a
+   *  new year only sends the GPU new colours. */
+  const provinceLayers = useMemo((): ProvinceLayer[] | undefined => {
+    if (snapshot === null || !atlases) return undefined
+    return [atlases.old, atlases.modern].flatMap((a) => {
+      if (!a) return []
+      const year = ownYear(a, snapshot)
+      return [{ id: a.modern ? 'modern' : 'old', shown: a === atlas, year, drawn: a.drawn, colourOf: (i: number) => rulerAt(a.holdings, year, i)?.[1] }]
     })
-  }, [provinceRings, holdings, snapshot])
-
-  const provinceBoxes = useMemo(
-    () => (provinces ? provinces.features.map((f) => geoBounds(f)) : []),
-    [provinces],
-  )
+  }, [atlas, atlases, snapshot])
 
   /** The provinces take no clicks, so the realm under the pointer keeps answering it; this
    *  asks which province lies at the same spot, so the hover card can say who held it. */
   const groundUnder = (clientX: number, clientY: number): Ground | undefined => {
-    if (!provinces || snapshot === null || !projection || !hostRef.current) return undefined
+    if (!atlas || snapshot === null || !projection || !hostRef.current) return undefined
     const box = hostRef.current.getBoundingClientRect()
     const transform = transformRef.current
     const spot = projection.invert?.([
@@ -298,9 +287,9 @@ export default function WorldMap({
       transform.invertY(clientY - box.top),
     ])
     if (!spot) return undefined
-    for (const [i, f] of provinces.features.entries()) {
-      if (!inBounds(provinceBoxes[i], spot) || !geoContains(f, spot)) continue
-      const ruler = rulerAt(holdings, snapshot, i)
+    for (const [i, f] of atlas.provinces.features.entries()) {
+      if (!inBounds(atlas.drawn.boxes[i], spot) || !geoContains(f, spot)) continue
+      const ruler = rulerAt(atlas?.holdings, snapshot, i)
       return ruler ? { province: f.properties.name, ruler: ruler[0] } : undefined
     }
     return undefined
@@ -497,7 +486,7 @@ export default function WorldMap({
     }
 
     return out
-  }, [seaLabels, realmLabels, nameSpots, provinceSpots, palette, holdings, snapshot, drawn, fit, under, provincePieces, transform, width, height, k, seaDepth])
+  }, [seaLabels, realmLabels, nameSpots, provinceSpots, palette, atlas, snapshot, drawn, fit, under, provincePieces, transform, width, height, k, seaDepth])
 
   return (
     <div ref={hostRef} className="map-host" data-survey={gainsYear}>
@@ -510,7 +499,7 @@ export default function WorldMap({
           transform={transform}
           selected={selected && features ? features.features.indexOf(selected) : -1}
           atWar={atWarIndex}
-          provinces={provinceShapes}
+          provinces={provinceLayers}
           palette={palette}
           onRealm={(i, at) => {
             const { onHover, onGroundHover, groundUnder } = live.current

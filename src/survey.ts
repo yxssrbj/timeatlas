@@ -1,5 +1,6 @@
-import { geoNaturalEarth1, geoPath, geoStream, type GeoPermissibleObjects } from 'd3-geo'
+import { geoBounds, geoNaturalEarth1, geoPath, geoStream, type GeoPermissibleObjects } from 'd3-geo'
 import type { Gain, RealmFeatures } from './borders'
+import type { ProvinceFeatures } from './provinces.ts'
 import { lookOf } from './look.ts'
 
 /** Shapes are projected once per survey at this scale, whatever the screen, and fitted to it
@@ -60,6 +61,35 @@ export function polygonsOf(object: GeoPermissibleObjects): number[][][][] {
     home?.holes.push(r)
   })
   return outers.map((o) => [o.r, ...o.holes])
+}
+
+/** Provinces ready to draw, worked out once as they load: doing it when the slider crosses from
+ *  one set to the other froze the map. In unit space, except the boxes, in degrees. */
+export type DrawnProvinces = {
+  /** One entry per polygon of province i, outer ring first, then its holes. */
+  pieces: { i: number; rings: number[][][] }[]
+  /** Every ring, closed, for the outlines. */
+  edges: { i: number; ring: number[][] }[]
+  /** Where each name would go, and the room (unit area) there. */
+  spots: { i: number; name: string; x: number; y: number; room: number }[]
+  boxes: [[number, number], [number, number]][]
+}
+
+export function drawProvinces({ features }: ProvinceFeatures): DrawnProvinces {
+  const path = geoPath(unit)
+  const pieces = features.flatMap((f, i) => polygonsOf(f).map((rings) => ({ i, rings })))
+  return {
+    pieces,
+    edges: pieces.flatMap(({ i, rings }) => rings.map((r) => ({ i, ring: [...r, r[0]] }))),
+    boxes: features.map((f) => geoBounds(f)),
+    spots: features.flatMap((f, i) => {
+      // Chronas names one shape with its "XXX" placeholder; it has no name to show.
+      if (f.properties.name === 'XXX') return []
+      const room = path.area(f)
+      const [x, y] = path.centroid(f)
+      return !room || Number.isNaN(x) ? [] : [{ i, name: f.properties.name, x, y, room }]
+    }),
+  }
 }
 
 export function drawSurvey(features: RealmFeatures, gains: Gain[]): Drawn {

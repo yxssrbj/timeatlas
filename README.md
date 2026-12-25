@@ -21,7 +21,10 @@ minutes), then `public/battle-facts.json`, who fought each battle, who won and w
 read from the fact box of its Wikipedia article; `npm run crosswalk` rebuilds `public/borders/realms.json`, which says which
 Wikidata item each realm name is, so the detail panel never has to guess from the name;
 `npm run provinces` rebuilds `public/provinces.json` and `public/rulers.json`, the province
-shapes and who held each one in each snapshot year; `npm run relief` rebuilds
+shapes and who held each one in each snapshot year;
+`npm run regions` rebuilds `public/regions.json` and `public/region-rulers.json`, today's
+provinces for the maps of 1994 and 2012, and redraws those two maps' borders along them;
+`npm run relief` rebuilds
 `public/relief.png`, the shaded mountains under the realm colours (macOS: it uses `sips`);
 both border and province builds end by fitting their shapes to Natural Earth's coastline,
 so the two layers share one coast (`npm run coast` refits what is there; coast a layer misses
@@ -46,8 +49,8 @@ The province shapes and their rulers come from [Chronas](https://chronas.org) an
 **CC BY-SA 4.0**. `public/provinces.json` and `public/rulers.json` are built from that data,
 so they carry the same licence: anyone redistributing them, changed or not, must credit
 Chronas and share them under CC BY-SA 4.0 too. The borders come from
-[Historical Basemaps](https://github.com/aourednik/historical-basemaps), and the coastline and shaded
-relief from [Natural Earth](https://www.naturalearthdata.com), which is public domain. The
+[Historical Basemaps](https://github.com/aourednik/historical-basemaps), and the coastline, shaded
+relief and today's provinces, with the borders of 1994 and 2012, from [Natural Earth](https://www.naturalearthdata.com), which is public domain; the colours in `public/region-rulers.json` are Chronas'. The
 independence dates are checked against Paul Hensel's
 [ICOW Colonial History](https://www.paulhensel.org/icowcol.html) 1.1 and the
 [Correlates of War](https://correlatesofwar.org) state list. The land transfers are its
@@ -88,9 +91,10 @@ war's own name for that side or one checked by hand in `src/sides.ts`; the rest 
 
 The **Provinces** button under the year turns on a second layer: 2,492 provinces from
 [Chronas](https://chronas.org), each washed in the colour of whoever held it that year, so
-one ruler's reach reads as a block rather than a name on a border. It covers 1500 to 1994 —
-Chronas publishes no ownership past the 1990s — and it is off until you ask for it, since
-it is the heaviest thing on the map.
+one ruler's reach reads as a block rather than a name on a border. The maps of 1994 and 2012
+show today's real provinces from Natural Earth instead, about 3,400 of them, so 1994 is a
+little off where a country has redrawn its provinces since. The layer is off until you ask
+for it, since it is the heaviest thing on the map.
 
 The battle and city marks are by Lorc and Delapouite, from
 [game-icons.net](https://game-icons.net), CC BY 3.0.

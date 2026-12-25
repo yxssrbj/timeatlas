@@ -25,6 +25,7 @@ done
 
 "$(dirname "$0")/fit-coast.sh" "$OUT"/[0-9]*.json
 "$(dirname "$0")/correct-maps.sh"
+"$(dirname "$0")/fetch-regions.sh"
 printf '%s\n' "${YEARS[@]}" | python3 -c "import sys,json;print(json.dumps([int(l) for l in sys.stdin]))" > "$OUT/index.json"
 node "$(dirname "$0")/build-names.mjs"
 node "$(dirname "$0")/build-gains.mjs"

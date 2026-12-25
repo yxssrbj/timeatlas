@@ -1,7 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { toneAcross } from './provinces.ts'
+import { geoArea, geoBounds, geoCentroid, geoContains } from 'd3-geo'
+import { feature } from 'topojson-client'
+import type { Feature, FeatureCollection } from 'geojson'
+import { fixWinding } from './borders.ts'
+import { inBounds, toneAcross } from './provinces.ts'
 
 const toneOn = (colour?: string, ground?: number[], shade?: number) => toneAcross([{ colour, ground, shade }])
 
@@ -52,4 +56,65 @@ test('shapes that share a name share its owner, in every year', () => {
     })
   }
   assert.deepEqual([...split], [])
+})
+
+const shapesOf = (file: string): Feature[] => {
+  const topo = read(file)
+  const { features } = feature(topo, Object.values(topo.objects)[0] as never) as unknown as FeatureCollection
+  return features.map((f) => (f.geometry ? fixWinding(f) : f))
+}
+const modern = () => {
+  const { rulers, held }: { rulers: [string, string][]; held: Record<string, number[]> } = read('region-rulers.json')
+  const regions = shapesOf('regions.json')
+  return { regions, ownerOf: (year: number, i: number) => rulers[held[year][i] - 1]?.[0] }
+}
+
+test('modern provinces are the real ones, each held by its country', () => {
+  const { regions, ownerOf } = modern()
+  for (const [place, point, name, owners] of [
+    ['Timimoun', [0.2, 28.5], 'Adrar', { 1994: 'Algeria', 2012: 'Algeria' }],
+    ['Atar', [-10.3, 20.8], 'Adrar', { 1994: 'Mauritania', 2012: 'Mauritania' }],
+    ['Munich', [11.6, 48.1], 'Bavaria', { 1994: 'Germany', 2012: 'Germany' }],
+    ['Flores', [-89.9, 16.9], 'Petén', { 1994: 'Guatemala', 2012: 'Guatemala' }],
+    ['Sarajevo', [18.4, 43.8], undefined, { 1994: 'Bosnia and Herzegovina', 2012: 'Bosnia and Herzegovina' }],
+    ['Simferopol', [34.1, 45], 'Crimea', { 1994: 'Ukraine', 2012: 'Ukraine' }],
+    ['Juba', [31.5, 4.8], undefined, { 1994: 'Sudan', 2012: 'South Sudan' }],
+    // Our source draws these in a neighbour: Tajikistan, China, Iran, India.
+    ['Batken', [70.8, 40], 'Batken', { 1994: 'Kyrgyzstan', 2012: 'Kyrgyzstan' }],
+    ['Gangtok', [88.6, 27.4], 'Sikkim', { 1994: 'India', 2012: 'India' }],
+    ['Nakhchivan', [45.4, 39.2], undefined, { 1994: 'Azerbaijan', 2012: 'Azerbaijan' }],
+    ['Rangpur', [89.2, 25.7], 'Rangpur', { 1994: 'Bangladesh', 2012: 'Bangladesh' }],
+    ['Laayoune', [-13, 27.1], undefined, { 1994: 'Western Sahara', 2012: 'Western Sahara' }],
+    ['Tan-Tan', [-10.9, 28.4], undefined, { 1994: 'Morocco', 2012: 'Morocco' }],
+    ['Singapore', [103.8, 1.35], undefined, { 1994: 'Singapore', 2012: 'Singapore' }],
+    ['Dili', [125.8, -8.8], undefined, { 1994: 'Indonesia', 2012: 'East Timor' }],
+    ['Hebron', [35.1, 31.5], undefined, { 1994: 'West Bank', 2012: 'West Bank' }],
+  ] as [string, [number, number], string | undefined, Record<number, string>][]) {
+    const i = regions.findIndex((f) => f.geometry && geoContains(f, point))
+    if (name) assert.equal(regions[i]?.properties!.name, name, place)
+    for (const [year, owner] of Object.entries(owners)) assert.equal(ownerOf(Number(year), i), owner, `${place} in ${year}`)
+  }
+})
+
+test('every modern province has an owner and sits inside it on the country map', () => {
+  const { regions, ownerOf } = modern()
+  const middles = regions.map((f) => (f.geometry ? geoCentroid(f) : undefined))
+  for (const year of [1994, 2012]) {
+    const realms = shapesOf(`borders/${year}.json`).filter((f) => f.geometry)
+    const drawn = new Set(realms.map((f) => f.properties!.NAME))
+    const boxes = realms.map((f) => geoBounds(f))
+    const wrong: string[] = []
+    regions.forEach((f, i) => {
+      if (!f.geometry) return
+      const owner = ownerOf(year, i)
+      if (!owner) return wrong.push(`${f.properties!.name}: nobody`)
+      const at = middles[i]!
+      if (!drawn.has(owner)) return wrong.push(`${f.properties!.name}: ${owner}, not on the map`)
+      // Ceuta and the like, under about 25 km², are lost in the map's rounding.
+      if (geoArea(f) * 6371 ** 2 < 25 || !geoContains(f, at)) return
+      const under = realms.filter((r, j) => inBounds(boxes[j], at) && geoContains(r, at)).map((r) => r.properties!.NAME)
+      if (under.join() !== owner) wrong.push(`${f.properties!.name}: ${owner}, drawn in ${under}`)
+    })
+    assert.deepEqual(wrong, [], `${year}`)
+  }
 })

@@ -19,6 +19,9 @@ const WIDE = 10 // km
 // Some surveys redraw whole strips: Uruguay's border with Brazil moves 24 km out and back,
 // and the widest such strip is 67 km. Without a recorded transfer a gain must be wider.
 const SURE = 70 // km
+// Drawn from another source than the survey before it, along today's provinces, so any strip
+// between the two can be drawing alone, even where some land really was handed over nearby.
+const REDRAWN = 1994
 // The list can date a handover long after the map draws it: Bulgaria's of 1878 is under 1908.
 const LATE = 30 // years
 const GRID = 30_000 // the same rounding as the borders (fit-coast.mjs)
@@ -43,11 +46,12 @@ mkdirSync(join(BORDERS, 'gains'), { recursive: true })
 writeFileSync(join(BORDERS, 'gains', `${years[0]}.json`), JSON.stringify(empty))
 
 /** Whether a patch really changed hands, and whether the list of transfers leaves it out. */
-function judge({ NAME, KEY, UNDER, WAS, WASKEY, WASUNDER, WIDTH }, before, year) {
+function judge({ NAME, KEY, UNDER, WAS, WASKEY, WASUNDER, WIDTH, km2, ALL }, before, year) {
   if (year < LISTED) return { real: true }
   const codes = (names, y) => codesOf(transfers, names.filter(Boolean), y)
   const now = codes([NAME, KEY], year)
   const was = codes([WAS, WASKEY], before)
+  if (year === REDRAWN && WIDTH <= SURE && km2 < ALL / 2) return { real: false }
   // Prussia, the German Empire and Germany are one realm under new names.
   if (now.some((c) => was.includes(c))) return { real: false }
   const lords = (under, y) => (under ?? '').split('|').flatMap((name) => codes([name], y))
@@ -59,7 +63,7 @@ function judge({ NAME, KEY, UNDER, WAS, WASKEY, WASUNDER, WIDTH }, before, year)
   if (!was.length && year < FIRST) return { real: true }
   const divided = [...now, ...nowUnder].some((c) => [...was, ...wasUnder].includes(c))
   const dated = handedOver(transfers, [...was, ...wasUnder], [...now, ...nowUnder], before, year + LATE)
-  return { real: WIDTH > SURE, unlisted: now.length > 0 && was.length > 0 && !divided && !dated }
+  return { real: WIDTH > SURE && year !== REDRAWN, unlisted: now.length > 0 && was.length > 0 && !divided && !dated }
 }
 
 const gained = new Map()
@@ -70,7 +74,7 @@ for (const [k, year] of years.entries()) {
   // A country that only changed its name (Burma, Myanmar) keeps the map's own name, KEY.
   const patches = await mapshaper.applyCommands(
     `-i was.json name=was -dissolve NAME,KEY,UNDER -rename-fields WAS=NAME,WASKEY=KEY,WASUNDER=UNDER ` +
-      `-i now.json name=now -dissolve NAME,KEY,UNDER ` +
+      `-i now.json name=now -dissolve NAME,KEY,UNDER -each 'ALL = this.area / 1e6' ` +
       `-union target=was,now name=gains ` +
       `-filter '!!NAME && NAME !== WAS && KEY !== WASKEY' -explode ` +
       `-each 'WIDTH = 2 * this.area / this.perimeter / 1e3, km2 = this.area / 1e6' -filter 'WIDTH > ${WIDE}' ` +

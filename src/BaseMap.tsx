@@ -3,11 +3,14 @@ import { Deck, OrthographicView, type PickingInfo } from '@deck.gl/core'
 import { BitmapLayer, PathLayer, SolidPolygonLayer } from '@deck.gl/layers'
 import { geoGraticule10 } from 'd3-geo'
 import type { ZoomTransform } from 'd3-zoom'
-import { ringsOf, type Drawn } from './survey.ts'
+import { ringsOf, type Drawn, type DrawnProvinces } from './survey.ts'
 import { rgbaOf, type Palette, type RGBA } from './palette.ts'
 
 type Shape = Drawn['shapes'][number]
-export type ProvinceShape = { rings: number[][][]; colour: string }
+/** A set of provinces and its colours for one map year; the set not shown stays on the GPU. */
+export type ProvinceLayer = { id: string; shown: boolean; year: number; drawn: DrawnProvinces; colourOf: (i: number) => string | undefined }
+const CLEAR: RGBA = [0, 0, 0, 0]
+const OUTLINE: RGBA = [0x0d, 0x0b, 0x07, 0x99]
 
 const alpha = ([r, g, b]: RGBA, a: number): RGBA => [r, g, b, Math.round(a * 255)]
 
@@ -22,7 +25,7 @@ type Props = {
   transform: ZoomTransform
   selected: number
   atWar: Set<number>
-  provinces: ProvinceShape[] | undefined
+  provinces: ProvinceLayer[] | undefined
   palette: Palette | undefined
   onRealm: (i: number | null, at: { x: number; y: number }) => void
   onPick: (i: number) => void
@@ -79,12 +82,13 @@ export default function BaseMap({ drawn, width, height, fit, transform, selected
     () => (drawn ? drawn.shapes.filter((s) => s.i === selected || atWar.has(s.i)).flatMap((s) => s.rings.map((ring) => ({ i: s.i, ring: [...ring, ring[0]] }))) : []),
     [drawn, selected, atWar],
   )
-  const provinceColours = useMemo(() => {
-    const seen = new Map<string, RGBA>()
-    for (const p of provinces ?? []) if (!seen.has(p.colour)) seen.set(p.colour, rgbaOf(p.colour))
-    return seen
-  }, [provinces])
-  const provinceEdges = useMemo(() => (provinces ?? []).flatMap((p) => p.rings.map((r) => [...r, r[0]])), [provinces])
+  // Reading a colour asks the browser, so each is read once.
+  const read = useRef(new Map<string, RGBA>()).current
+  const washOf = (colour: string | undefined): RGBA => {
+    if (!colour) return CLEAR
+    if (!read.has(colour)) read.set(colour, alpha(rgbaOf(colour), 0.55))
+    return read.get(colour)!
+  }
 
   // Zoom is one view change: the GPU redraws from the shapes it already holds.
   useEffect(() => {
@@ -155,18 +159,32 @@ export default function BaseMap({ drawn, width, height, fit, transform, selected
         lines('faint', drawn.lines.faint, alpha(c.line, 0.4), 0.4),
         lines('crisp', drawn.lines.crisp, alpha(c.line, 0.85), 1),
         lines('coast', drawn.lines.coast, alpha(c.coast, palette.coastO), 0.7),
-        provinces &&
-          new SolidPolygonLayer<ProvinceShape>({
-            id: 'provinces',
-            data: provinces,
+        ...(provinces ?? []).flatMap(({ id, shown, year, drawn: { pieces, edges }, colourOf }) => [
+          new SolidPolygonLayer<(typeof pieces)[number]>({
+            id: `provinces-${id}`,
+            data: pieces,
+            visible: shown,
             getPolygon: (d) => d.rings as never,
-            getFillColor: (d) => alpha(provinceColours.get(d.colour)!, 0.55),
+            getFillColor: (d) => washOf(colourOf(d.i)),
+            updateTriggers: { getFillColor: [year] },
           }),
-        // Up close the provinces are worth seeing one by one; from far out the outlines are noise.
-        provinces && outlined && lines('province-edges', provinceEdges, [0x0d, 0x0b, 0x07, 0x99], 0.4),
+          // Up close the provinces are worth seeing one by one; from far out the outlines are noise.
+          new PathLayer<(typeof edges)[number]>({
+            id: `province-edges-${id}`,
+            data: edges,
+            visible: shown && outlined,
+            getPath: (d) => d.ring as never,
+            getColor: (d) => (colourOf(d.i) ? OUTLINE : CLEAR),
+            getWidth: 0.4,
+            widthUnits: 'pixels',
+            jointRounded: true,
+            capRounded: true,
+            updateTriggers: { getColor: [year] },
+          }),
+        ]),
       ],
     })
-  }, [drawn, palette, hovered, selected, marked, provinces, provinceColours, provinceEdges, outlined, sphere, graticule, reliefBounds])
+  }, [drawn, palette, hovered, selected, marked, provinces, outlined, sphere, graticule, reliefBounds])
 
   return (
     <>

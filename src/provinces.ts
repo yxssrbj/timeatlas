@@ -1,13 +1,14 @@
 import { feature } from 'topojson-client'
 import type { FeatureCollection, Geometry } from 'geojson'
 import { fixWinding } from './borders.ts'
+import { drawProvinces, type DrawnProvinces } from './survey.ts'
 
-/** Properties kept from Chronas (see scripts/fetch-provinces.sh). */
+/** Properties kept from Chronas and Natural Earth (scripts/fetch-provinces.sh, fetch-regions.sh). */
 export type Province = { name: string }
 export type ProvinceFeatures = FeatureCollection<Geometry, Province>
 
 /** Who held each province, by snapshot year. A year's array runs in the same order as the
- *  shapes in provinces.json, and 0 means nobody held it — see scripts/build-rulers.mjs. */
+ *  shapes in its province file, and 0 means nobody held it — see scripts/build-rulers.mjs. */
 export type Holdings = {
   provinces: number
   /** [name, colour] per ruler, addressed from 1 so that 0 can mean nobody. */
@@ -15,31 +16,45 @@ export type Holdings = {
   held: Record<string, number[]>
 }
 
-let shapes: Promise<ProvinceFeatures> | undefined
-export const loadProvinces = (): Promise<ProvinceFeatures> =>
-  (shapes ??= fetch('provinces.json')
-    .then((r) => {
-      if (!r.ok) throw new Error(`provinces.json: ${r.status}`)
-      return r.json()
-    })
-    .then((topo) => {
-      const fc = feature(
-        topo,
-        topo.objects[Object.keys(topo.objects)[0]],
-      ) as unknown as ProvinceFeatures
-      for (const f of fc.features) fixWinding(f)
-      return fc
-    }))
+/** The first map with today's provinces (scripts/build-regions.mjs); before it, Chronas' historical
+ *  ones, whose single set of regions misplaces modern names. */
+export const MODERN = 1994
+export type Atlas = { modern: boolean; provinces: ProvinceFeatures; holdings: Holdings; drawn: DrawnProvinces }
 
-let holdings: Promise<Holdings> | undefined
-export const loadHoldings = (): Promise<Holdings> =>
-  (holdings ??= fetch('rulers.json').then((r) => {
-    if (!r.ok) throw new Error(`rulers.json: ${r.status}`)
-    return r.json()
-  }))
+const get = async (file: string) => {
+  const r = await fetch(file)
+  if (!r.ok) throw new Error(`${file}: ${r.status}`)
+  return r.json()
+}
+const load = async (modern: boolean, shapes: string, rulers: string): Promise<Atlas> => {
+  const [topo, holdings] = await Promise.all([get(shapes), get(rulers)])
+  const provinces = feature(topo, topo.objects[Object.keys(topo.objects)[0]]) as unknown as ProvinceFeatures
+  for (const f of provinces.features) if (f.geometry) fixWinding(f)
+  return { modern, provinces, holdings, drawn: drawProvinces(provinces) }
+}
+
+const loading = new Map<boolean, Promise<Atlas>>()
+/** The provinces drawn on the maps from 1994 on, or on those before. Fetched once each. */
+export function loadAtlas(modern: boolean): Promise<Atlas> {
+  const known = loading.get(modern)
+  if (known) return known
+  const atlas = modern ? load(true, 'regions.json', 'region-rulers.json') : load(false, 'provinces.json', 'rulers.json')
+  loading.set(modern, atlas)
+  // A failed download may be tried again.
+  atlas.catch(() => loading.delete(modern))
+  return atlas
+}
+
+/** The atlas's own map year nearest to a snapshot: the set not on screen waits in the colours
+ *  it will have when the slider crosses into it. */
+export const ownYear = ({ modern, holdings }: Atlas, snapshot: number): number =>
+  Object.keys(holdings.held)
+    .map(Number)
+    .filter((y) => y >= MODERN === modern)
+    .reduce((a, b) => (Math.abs(b - snapshot) < Math.abs(a - snapshot) ? b : a))
 
 /** The ruler of the province drawn at this position, or nothing where the year has no
- *  ownership at all (Chronas stops in the 1990s) or nobody held that ground. */
+ *  ownership at all or nobody held that ground. */
 export function rulerAt(
   holdings: Holdings | undefined,
   year: number,

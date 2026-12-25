@@ -66,8 +66,8 @@ test('islands belong to who held them, not to the nearest coast', () => {
   for (const year of years) {
     for (const [place, point] of [['Copenhagen', [12.1, 55.6]], ['Funen', [10.4, 55.3]], ['Aalborg', [9.9, 57]]])
       assert.match(at(year, point).join(), danish, `${place} in ${year}`)
-    // Never Saudi or Ottoman ground: no map of ours says who held it, so none may guess.
-    assert.deepEqual(at(year, [50.55, 26.05]).filter(Boolean), [], `Bahrain in ${year}`)
+    // Never Saudi or Ottoman ground: until Natural Earth draws it, no map of ours says who held it.
+    assert.deepEqual(at(year, [50.55, 26.05]).filter(Boolean), year < 1994 ? [] : ['Bahrain'], `Bahrain in ${year}`)
   }
   // Being alone nearby doesn't make a country the owner: these are French, Kuwaiti, Philippine.
   for (const year of years.filter((y) => y >= 1871)) {
@@ -117,4 +117,11 @@ test('no two realms cover the same ground from 1938 on', () => {
     }
     assert.deepEqual([...doubled], [], `${year}`)
   }
+})
+
+test("better-drawn borders in 1994 don't glow as land won", () => {
+  const { objects } = JSON.parse(readFileSync(new URL('../public/borders/gains/1994.json', import.meta.url), 'utf8'))
+  const won = Object.values(objects)[0].geometries.map((g) => g.properties.NAME)
+  for (const name of ['China', 'Mexico', 'Tanzania', 'Malawi', 'Mali', 'Oman', 'India', 'Yemen']) assert.ok(!won.includes(name), name)
+  for (const name of ['Slovenia', 'Ukraine', 'Germany', 'Bangladesh', 'Armenia', 'Macedonia']) assert.ok(won.includes(name), name)
 })
