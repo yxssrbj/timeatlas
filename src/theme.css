@@ -245,6 +245,15 @@ body {
   font-variant: small-caps;
 }
 
+.province-label {
+  text-anchor: middle;
+  font-style: italic;
+  fill: var(--ink-soft);
+  stroke: var(--paper);
+  stroke-opacity: 0.5;
+  paint-order: stroke fill;
+}
+
 .sea-label {
   text-anchor: middle;
   fill: color-mix(in oklab, var(--shelf), var(--ink-soft) 40%);

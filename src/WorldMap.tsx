@@ -24,6 +24,25 @@ export type Ground = { province: string; ruler: string }
 
 /** A label needs about this much room on screen before it's worth drawing. */
 const LABEL_ROOM = 1100
+// Provinces are many and small, so each needs more room on screen before it gets a name.
+const PROVINCE_ROOM = 2500
+
+const widths = new Map<string, number>()
+let ruler: CanvasRenderingContext2D | null = null
+/** A label's width on screen. Measured, because small caps and letter spacing make any
+ *  per-letter guess too narrow and let labels overlap. */
+function labelWidth(text: string, font: number, spacing: number, variant: 'small-caps' | 'italic') {
+  const key = `${variant}|${text}`
+  let w = widths.get(key)
+  if (w === undefined) {
+    ruler ??= document.createElement('canvas').getContext('2d')
+    if (!ruler) throw new Error('No 2D canvas to measure map labels with')
+    ruler.font = `${variant} 100px ${getComputedStyle(document.body).fontFamily}`
+    w = ruler.measureText(text).width / 100
+    widths.set(key, w)
+  }
+  return w * font + spacing * text.length
+}
 
 function useSize(ref: React.RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -182,6 +201,15 @@ export default function WorldMap({
 
   /** Provinces as unit-space polygons for the GPU, projected once per load (about 15ms). */
   const provinceRings = useMemo(() => (provinces ? provinces.features.map((f) => polygonsOf(f)) : []), [provinces])
+  /** Where each province's name would go; names don't change by year, so this runs once per load. */
+  const provinceSpots = useMemo(() => {
+    if (!provinces || !path) return []
+    return provinces.features.flatMap((f) => {
+      const room = path.area(f)
+      const [x, y] = path.centroid(f)
+      return !room || Number.isNaN(x) ? [] : [{ name: f.properties.name, x, y, room }]
+    })
+  }, [provinces, path])
   /** Each province in its ruler's colour for the surveyed year. */
   const provinceShapes = useMemo((): ProvinceShape[] | undefined => {
     if (snapshot === null || !provinceRings.length) return undefined
@@ -315,7 +343,7 @@ export default function WorldMap({
     const taken: number[][] = []
     const out: {
       key: string
-      kind: 'sea' | 'realm'
+      kind: 'sea' | 'realm' | 'province'
       x: number
       y: number
       font: number
@@ -323,8 +351,8 @@ export default function WorldMap({
       text: string
     }[] = []
 
-    const fits = (x: number, y: number, font: number, text: string) => {
-      const w = text.length * font * 0.52
+    const fits = (x: number, y: number, font: number, text: string, spacing: number, variant: 'small-caps' | 'italic') => {
+      const w = labelWidth(text, font, spacing, variant)
       const h = font * 1.15
       const sx = transform.applyX(x)
       const sy = transform.applyY(y)
@@ -338,14 +366,15 @@ export default function WorldMap({
 
     for (const sea of seaLabels.filter((s) => s.rank <= seaDepth).sort((a, b) => a.rank - b.rank)) {
       const font = sea.rank === 1 ? 13 : 10.5
-      if (fits(sea.x, sea.y, font, sea.name))
+      const spacing = sea.rank === 1 ? 2.2 : 1.2
+      if (fits(sea.x, sea.y, font, sea.name, spacing, 'italic'))
         out.push({
           key: `sea-${sea.name}`,
           kind: 'sea',
           x: sea.x,
           y: sea.y,
           font: type(font),
-          spacing: type(sea.rank === 1 ? 2.2 : 1.2),
+          spacing: type(spacing),
           text: sea.name,
         })
     }
@@ -353,7 +382,7 @@ export default function WorldMap({
     for (const label of realmLabels
       .filter((l) => l.room * k * k > LABEL_ROOM)
       .sort((a, b) => b.room - a.room)) {
-      if (fits(label.x, label.y, 10.5, label.name))
+      if (fits(label.x, label.y, 10.5, label.name, 0.4, 'small-caps'))
         out.push({
           key: `realm-${label.name}`,
           kind: 'realm',
@@ -365,8 +394,24 @@ export default function WorldMap({
         })
     }
 
+    // Placed last, so a province name never pushes out a country's.
+    for (const spot of provinceSpots
+      .filter((p) => p.room * k * k > PROVINCE_ROOM)
+      .sort((a, b) => b.room - a.room)) {
+      if (fits(spot.x, spot.y, 9, spot.name, 0.2, 'italic'))
+        out.push({
+          key: `province-${spot.name}-${spot.x}`,
+          kind: 'province',
+          x: spot.x,
+          y: spot.y,
+          font: type(9),
+          spacing: type(0.2),
+          text: spot.name,
+        })
+    }
+
     return out
-  }, [seaLabels, realmLabels, transform, width, height, k, seaDepth])
+  }, [seaLabels, realmLabels, provinceSpots, transform, width, height, k, seaDepth])
 
   return (
     <div ref={hostRef} className="map-host" data-survey={gainsYear} style={{ position: 'absolute', inset: 0 }}>
@@ -441,7 +486,7 @@ export default function WorldMap({
               {placed.map((label) => (
                 <text
                   key={label.key}
-                  className={label.kind === 'sea' ? 'sea-label' : 'realm-label'}
+                  className={`${label.kind}-label`}
                   x={label.x}
                   y={label.y}
                   fontSize={label.font}

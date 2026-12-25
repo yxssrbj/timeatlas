@@ -16,5 +16,8 @@
   `npm run e2e:map` passes 10/10. Parked: a rare 70-160ms freeze on far
   slider jumps. JS stays under 25ms per jump; deck's widget manager forces
   a page layout each redraw (`getCanvasBounds`). Re-bench when idle.
+- **Province names (2026-12-25):** with Provinces on, names appear once a
+  province is big enough on screen; country names always win. Label
+  widths are now measured (small caps ran up to 47% past the old guess).
 - **Open:** deploy a public build (record narration first); launch clip
   and OG preview image.

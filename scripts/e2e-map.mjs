@@ -30,6 +30,16 @@ try {
     return [b.x + b.width / 2, b.y + b.height / 2]
   }
   const closePanel = () => page.locator('aside.panel .close').first().click()
+  const provincesButton = page.getByRole('button', { name: 'Provinces' })
+  const setProvinces = async (on) => {
+    if (((await provincesButton.getAttribute('aria-pressed')) === 'true') !== on) await provincesButton.click()
+    if (on) await page.waitForResponse(/provinces\.json/, { timeout: 30000 }).catch(() => {})
+    await page.waitForTimeout(1500)
+  }
+  const boxes = (selector) => page.locator(selector).evaluateAll((els) => els.map((e) => {
+    const b = e.getBoundingClientRect()
+    return [b.left, b.top, b.right, b.bottom]
+  }))
 
   await check('hovering a country names it', async () => {
     await page.mouse.move(760, 300)
@@ -46,6 +56,12 @@ try {
     await page.waitForTimeout(300)
     assert.equal(await card(), null)
   })
+  await check('at world zoom, province names stay sparse', async () => {
+    await setProvinces(true)
+    const n = await page.locator('.province-label').count()
+    assert.ok(n <= 10, `${n} province names at world zoom`)
+    await setProvinces(false)
+  })
   await check('the wheel zooms the map', async () => {
     const before = await view()
     await page.mouse.move(760, 300)
@@ -54,10 +70,7 @@ try {
     assert.notEqual(await view(), before)
   })
   await check('zoomed in, provinces say who held them', async () => {
-    const button = page.getByRole('button', { name: 'Provinces' })
-    if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click()
-    await page.waitForResponse(/provinces\.json/, { timeout: 30000 }).catch(() => {})
-    await page.waitForTimeout(1500)
+    await setProvinces(true)
     let held = 0
     for (let x = 100; x < 1400; x += 130)
       for (let y = 120; y < 860; y += 110) {
@@ -66,7 +79,17 @@ try {
         if (/held by/.test((await card()) ?? '')) held++
       }
     assert.ok(held >= 10, `only ${held} spots named their ruler`)
-    await button.click()
+  })
+  await check('zoomed in, province names show without covering countries', async () => {
+    const provinces = await boxes('.province-label')
+    assert.ok(provinces.length >= 10, `only ${provinces.length} province names`)
+    const realms = await boxes('.realm-label')
+    const hit = provinces.find((p) => realms.some((r) => p[0] < r[2] && p[2] > r[0] && p[1] < r[3] && p[3] > r[1]))
+    assert.equal(hit, undefined, 'a province name covers a country name')
+  })
+  await check('turning provinces off hides their names', async () => {
+    await setProvinces(false)
+    assert.equal(await page.locator('.province-label').count(), 0)
   })
   await check('dragging from a label pans the map', async () => {
     const [x, y] = await centre(page.locator('.realm-label').first())
