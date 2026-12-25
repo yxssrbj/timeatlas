@@ -46,5 +46,9 @@
   Left: 1500-1880 owners that differ from our borders; wartime
   occupation (1914, 1945) and disputed land are as Chronas has them;
   Kosovo is drawn in Serbia in 2012; 1994 shows today's provinces.
-- **Open:** deploy a public build (record narration first); launch clip
-  and OG preview image.
+- **Launch fixes (2026-12-25):** shared links show a title, text and
+  picture (`public/og.jpg`, redrawn by `scripts/build-og.mjs`). Land
+  the source leaves blank reads "No borders recorded", not "Unclaimed".
+  Phones open on Europe, Africa and India with country names; the search
+  box no longer covers an open panel's close button. `e2e:map` 22/22.
+- **Open:** record narration for the deployed site; launch clip.

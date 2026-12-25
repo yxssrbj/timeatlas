@@ -46,3 +46,6 @@
 - **Send the GPU colours, not shapes.** Remaking the province list for each
   year made it cut every polygon again. Keep the data array the same and
   change `updateTriggers`; hidden sets stay loaded with `visible: false`.
+- **Check a phone by using it, not by its width.** The search box covered
+  every panel's close button, and no layout check noticed. A real tap in
+  `e2e:map` fails when something lies on top of the target.
