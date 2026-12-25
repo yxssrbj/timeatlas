@@ -19,6 +19,8 @@ try {
   await page.waitForSelector('.realm-label', { timeout: 60000 })
   // Every layer on: the heaviest map a user can ask for.
   // Set each layer's state rather than toggling: Breakthroughs starts on, Provinces off.
+  // Listen before clicking: the file can arrive before the loop is done.
+  const provincesLoaded = page.waitForResponse(/provinces\.json/, { timeout: 60000 })
   for (const name of ['Provinces', 'Breakthroughs']) {
     const button = page.getByRole('button', { name })
     for (let tries = 0; tries < 3 && (await button.getAttribute('aria-pressed')) !== 'true'; tries++) {
@@ -27,7 +29,7 @@ try {
     }
     if ((await button.getAttribute('aria-pressed')) !== 'true') throw new Error(`${name} would not turn on`)
   }
-  await page.waitForResponse(/provinces\.json/, { timeout: 60000 }).catch(() => {})
+  await provincesLoaded
   await page.waitForTimeout(3000)
 
   const timed = async (gesture) => {
