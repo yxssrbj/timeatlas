@@ -67,11 +67,19 @@ try {
     assert.deepEqual(poor, [], `hard to read: ${poor.join(', ')}`)
   })
   await check('at world zoom, every country name sits inside its country', async () => {
-    const labels = await page.locator('.realm-label').evaluateAll((els) => els.map((e) => {
-      const b = e.getBoundingClientRect()
-      return { name: e.textContent, y: b.top + b.height * 0.55, xs: [b.left + 1, b.left + b.width / 2, b.right - 1] }
+    // Each line of a name on its own: the middle of its letters, and both ends.
+    const labels = await page.locator('.realm-label').evaluateAll((els) => els.flatMap((e) => {
+      const at = (p) => new DOMPoint(p.x, p.y).matrixTransform(e.getScreenCTM())
+      const rise = parseFloat(getComputedStyle(e).fontSize) * e.getScreenCTM().a * 0.3
+      let from = 0
+      return (e.children.length ? [...e.children] : [e]).map((line) => {
+        const [a, b] = [at(e.getStartPositionOfChar(from)), at(e.getEndPositionOfChar((from += line.textContent.length) - 1))]
+        return { name: [...(e.children.length ? e.children : [e])].map((l) => l.textContent).join(' '), y: a.y - rise, xs: [a.x + 1, (a.x + b.x) / 2, b.x - 1] }
+      })
     }))
-    assert.ok(labels.length >= 8, `only ${labels.length} country names`)
+    const names = new Set(labels.map((l) => l.name))
+    for (const empire of ['Manchu Empire', 'Safavid Empire'])
+      assert.ok(names.has(empire), `${empire} is not named; shown: ${[...names].join(', ')}`)
     const astray = new Set()
     for (const { name, y, xs } of labels)
       for (const x of xs) {

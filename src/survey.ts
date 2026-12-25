@@ -195,3 +195,16 @@ function clearance(rings: number[][][], px: number, py: number, enough: number) 
     }
   return within ? least : -least
 }
+
+/** A name split at the space that leaves its two lines most even, or undefined for one word. */
+export function halves(name: string, width: (line: string) => number): [string, string] | undefined {
+  const words = name.split(' ')
+  let best: [string, string] | undefined
+  let least = Infinity
+  for (let n = 1; n < words.length; n++) {
+    const lines: [string, string] = [words.slice(0, n).join(' '), words.slice(n).join(' ')]
+    const w = Math.max(...lines.map(width))
+    if (w < least) [best, least] = [lines, w]
+  }
+  return best
+}

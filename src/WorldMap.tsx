@@ -11,7 +11,7 @@ import { campaign, openingView } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, ERAS } from './look.ts'
-import { boxOf, fitOf, polygonsOf, realmAt, roomFor, type Drawn } from './survey.ts'
+import { boxOf, fitOf, halves, polygonsOf, realmAt, roomFor, type Drawn } from './survey.ts'
 import type { ProvinceShape } from './BaseMap.tsx'
 
 // deck.gl is most of the page's weight; loaded on its own, the rest of the page needn't wait.
@@ -27,6 +27,8 @@ export type Ground = { province: string; ruler: string }
 const REALM_SPACING = 0.07
 // The smallest a country's name shrinks to fit inside it, in screen px.
 const NAME_LEAST = 9.5
+// From one line of a two-line name to the next, in ems.
+const LEAD = 1.05
 // Provinces are many and small, so each needs more room on screen before it gets a name.
 const PROVINCE_ROOM = 2500
 
@@ -35,8 +37,14 @@ type Variant = 'small-caps' | 'italic' | 'italic 600'
 const measured = new Map<string, { w: number; up: number; down: number; caps: number }>()
 let ruler: CanvasRenderingContext2D | null = null
 /** A label's box on screen around its baseline. Measured, because small caps and letter
- *  spacing make any per-letter guess too narrow, and text sits above its baseline, not on it. */
-function labelBox(text: string, font: number, spacing: number, variant: Variant) {
+ *  spacing make any per-letter guess too narrow, and text sits above its baseline, not on it. Lines are split by
+ *  a newline, and the baseline is the first one's. */
+function labelBox(text: string, font: number, spacing: number, variant: Variant): { w: number; up: number; down: number; caps: number } {
+  const lines = text.split('\n')
+  if (lines.length > 1) {
+    const [first, ...rest] = lines.map((line) => labelBox(line, font, spacing, variant))
+    return { ...first, w: Math.max(first.w, ...rest.map((r) => r.w)), down: first.down + rest.length * LEAD * font }
+  }
   const key = `${variant}|${text}`
   let m = measured.get(key)
   if (m === undefined) {
@@ -209,9 +217,10 @@ export default function WorldMap({
     if (!nameSpots.has(key)) {
       // At size 1: the letters plus a sliver of air on every side.
       const { w, caps } = labelBox(name, 1, REALM_SPACING, 'small-caps')
-      const [wide, tall] = [w + 0.2, caps + 0.3]
+      const letters = caps + (name.split('\n').length - 1) * LEAD
+      const [wide, tall] = [w + 0.2, letters + 0.3]
       const box = roomFor(pieces.get(i) ?? [], wide / tall)
-      nameSpots.set(key, box && { x: box.x, y: box.y + (caps * box.size) / tall / 2, size: box.size / tall })
+      nameSpots.set(key, box && { x: box.x, y: box.y + ((caps - letters / 2) * box.size) / tall, size: box.size / tall })
     }
     return nameSpots.get(key)
   }
@@ -440,20 +449,27 @@ export default function WorldMap({
     }
 
     for (const label of realmLabels) {
-      const { w, caps } = labelBox(label.name, NAME_LEAST, REALM_SPACING * NAME_LEAST, 'small-caps')
-      // Too little land for the name in any shape, so skip the search for a spot.
-      if (w * caps > label.room * k * k || !inView(label.i)) continue
-      const spot = nameSpot(label.i, label.name)
-      const room = spot ? spot.size * fit.k * k : 0
+      const wanted = Math.min(15, 11 + (k - 1) * 1.6)
+      const split = halves(label.name, (line) => labelBox(line, 1, REALM_SPACING, 'small-caps').w)
+      // One line when it fits at full size, otherwise whichever way leaves the bigger letters.
+      let text = '', size = 0, spot: ReturnType<typeof nameSpot>
+      for (const way of split ? [label.name, split.join('\n')] : [label.name]) {
+        if (size === wanted) break
+        const { w, caps } = labelBox(way, NAME_LEAST, REALM_SPACING * NAME_LEAST, 'small-caps')
+        // Too little land for the name in any shape, so skip the search for a spot.
+        if (w * caps * way.split('\n').length > label.room * k * k || !inView(label.i)) continue
+        const at = nameSpot(label.i, way)
+        const room = Math.min(wanted, at ? at.size * fit.k * k : 0)
+        if (room > size) [text, size, spot] = [way, room, at]
+      }
       // A name that would spill over its borders waits until there is room for it.
-      if (!spot || room < NAME_LEAST) continue
-      const size = Math.min(room, 15, 11 + (k - 1) * 1.6)
+      if (!spot || size < NAME_LEAST) continue
       const [x, y] = [fit.x + fit.k * spot.x, fit.y + fit.k * spot.y]
       const spacing = size * REALM_SPACING
-      if (fits(x, y, size, label.name, spacing, 'small-caps')) {
+      if (fits(x, y, size, text, spacing, 'small-caps')) {
         // A long name crosses several grounds, so sample five spots along its middle.
-        const { w, up } = labelBox(label.name, size, spacing, 'small-caps')
-        const spots = [-0.4, -0.2, 0, 0.2, 0.4].map((f) => groundAt(x + (f * w) / k, y - up / 3 / k))
+        const { w, up } = labelBox(text, size, spacing, 'small-caps')
+        const spots = [-0.4, -0.2, 0, 0.2, 0.4].map((f) => groundAt(x + (f * w) / k, y + ((text.split('\n').length - 1) * LEAD * size) / 2 / k - up / 3 / k))
         out.push({
           key: `realm-${label.name}`,
           kind: 'realm',
@@ -462,7 +478,7 @@ export default function WorldMap({
           y,
           font: type(size),
           spacing: type(spacing),
-          text: label.name,
+          text,
         })
       }
     }
@@ -572,7 +588,11 @@ export default function WorldMap({
                   letterSpacing={label.spacing}
                   strokeWidth={label.kind === 'sea' ? undefined : type(2.4)}
                 >
-                  {label.text}
+                  {label.text.includes('\n')
+                    ? label.text.split('\n').map((line, n) => (
+                        <tspan key={n} x={label.x} dy={n && label.font * LEAD}>{line}</tspan>
+                      ))
+                    : label.text}
                 </text>
               ))}
             </g>

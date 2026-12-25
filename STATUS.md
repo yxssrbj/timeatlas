@@ -26,8 +26,9 @@
   Names are semibold and grow with their province on screen (11-18px).
 - **Country names (2026-12-25):** shown only where they fit inside the
   country (`roomFor` in `src/survey.ts` finds the roomiest spot, once per
-  name and survey). Regular small caps, 9.5-15px, thin outline. About 11
-  names at world zoom in 1700; more appear on zooming. `e2e:map` 18/18
+  name and survey). Regular small caps, 9.5-15px, thin outline. Long
+  names break onto two lines when one won't fit. About 16 names at
+  world zoom in 1700; more appear on zooming. `e2e:map` 18/18
   at Retina density. Open: names can sit under the toolbar.
 - **Open:** deploy a public build (record narration first); launch clip
   and OG preview image.

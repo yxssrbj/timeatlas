@@ -85,3 +85,12 @@ test('roomFor finds where a name of a given shape fits largest inside a country'
   near(lake.size, 40, 2)
   near(roomFor([{ i: 0, rings: [box(0, 0, 5, 5)] }, { i: 0, rings: [box(50, 50, 90, 60)] }], 4)!.x, 70, 2)
 })
+
+test('halves breaks a name into its two most even lines, or not at all', async () => {
+  const { halves } = await import('./survey.ts')
+  const letters = (s: string) => s.length
+  assert.deepEqual(halves('Ottoman Empire', letters), ['Ottoman', 'Empire'])
+  assert.deepEqual(halves('Viceroyalty of New Spain', letters), ['Viceroyalty', 'of New Spain'])
+  assert.deepEqual(halves('Polish–Lithuanian Commonwealth', letters), ['Polish–Lithuanian', 'Commonwealth'])
+  assert.equal(halves('Tibet', letters), undefined)
+})
