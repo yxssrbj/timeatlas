@@ -239,9 +239,9 @@ body {
 .realm-label {
   text-anchor: middle;
   font-variant: small-caps;
-  font-weight: 600;
   paint-order: stroke fill;
   stroke-linejoin: round;
+  stroke-opacity: 0.9;
 }
 .realm-label.on-dark { fill: #f2e6cc; stroke: #1b140b; }
 .realm-label.on-light { fill: #1b140b; stroke: #f2e6cc; }

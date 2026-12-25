@@ -11,8 +11,8 @@ const unit = geoNaturalEarth1().scale(UNIT).translate([0, 0])
  *  took as SVG paths for the glow above it, label spots, and each realm's hue. */
 export type Drawn = {
   gains: (string | undefined)[]
-  /** Where realm i's label could go, and how much room (unit area) its shape has. */
-  spots: { i: number; x: number; y: number; room: number }[]
+  /** How much room (unit area) realm i's shape has for a label. */
+  spots: { i: number; room: number }[]
   hue: number[]
   /** One entry per polygon, outer ring first, then its holes. */
   shapes: { i: number; rings: number[][][] }[]
@@ -69,8 +69,7 @@ export function drawSurvey(features: RealmFeatures, gains: Gain[]): Drawn {
     gains: gains.map((g) => path(g) ?? undefined),
     spots: features.features.flatMap((f, i) => {
       const room = path.area(f)
-      const [x, y] = path.centroid(f)
-      return !room || Number.isNaN(x) ? [] : [{ i, x, y, room }]
+      return room ? [{ i, room }] : []
     }),
     hue: look.hue,
     shapes: features.features.flatMap((f, i) => polygonsOf(f).map((rings) => ({ i, rings }))),
@@ -118,17 +117,22 @@ export function loadSurvey(year: number): Promise<Survey> {
 
 type Shape = { i: number; rings: number[][][] }
 const boxes = new WeakMap<Shape, number[]>()
+/** A shape's bounds as [left, top, right, bottom], worked out once. */
+export function boxOf(shape: Shape): number[] {
+  let box = boxes.get(shape)
+  if (!box) {
+    box = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const [x, y] of shape.rings[0])
+      box = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)]
+    boxes.set(shape, box)
+  }
+  return box
+}
 /** The realm whose shape holds `point` (unit space), or -1. Flat even-odd test on the shapes
  *  the GPU draws: far cheaper than geoContains on the sphere, and the same answer on screen. */
 export function realmAt(shapes: Shape[], [x, y]: number[]): number {
   for (const shape of shapes) {
-    let box = boxes.get(shape)
-    if (!box) {
-      const xs = shape.rings[0].map((p) => p[0])
-      const ys = shape.rings[0].map((p) => p[1])
-      box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
-      boxes.set(shape, box)
-    }
+    const box = boxOf(shape)
     if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue
     let inside = false
     for (const ring of shape.rings)
@@ -139,4 +143,55 @@ export function realmAt(shapes: Shape[], [x, y]: number[]): number {
     if (inside) return shape.i
   }
   return -1
+}
+
+/** The middle of the largest box, `aspect` times as wide as it is tall, that fits inside one
+ *  of `pieces`, and that box's height. Squeezing x by `aspect` makes the box a square, so this
+ *  is a quadtree search for the point furthest from any border, counted in whole squares. */
+export function roomFor(pieces: Shape[], aspect: number): { x: number; y: number; size: number } | undefined {
+  let best = { x: 0, y: 0, half: 0 }
+  const squeezed = pieces.map((shape) => {
+    const [x0, y0, x1, y1] = boxOf(shape)
+    const w = (x1 - x0) / aspect
+    return { shape, x0: x0 / aspect, y0, w, h: y1 - y0, most: Math.min(w, y1 - y0) / 2 }
+  })
+  // Roomiest first, so the many small islands are ruled out by their size alone.
+  for (const { shape, x0, y0, w, h, most } of squeezed.sort((a, b) => b.most - a.most)) {
+    if (most <= best.half) break
+    const flat = shape.rings.map((r) => r.map(([x, y]) => [x / aspect, y]))
+    const step = Math.max(most, Math.max(w, h) / 32)
+    const cells: number[][] = []
+    for (let x = x0 + step / 2; x < x0 + w + step / 2; x += step)
+      for (let y = y0 + step / 2; y < y0 + h + step / 2; y += step) cells.push([x, y, step / 2, Infinity])
+    for (const [x, y, half, bound] of cells) {
+      // Within 3% is closer than the eye can tell.
+      if (bound <= best.half * 1.03) continue
+      const room = clearance(flat, x, y, best.half * 1.03 - half)
+      if (room > best.half) best = { x: x * aspect, y, half: room }
+      if (room + half <= best.half * 1.03) continue
+      const q = half / 2
+      for (const [dx, dy] of [[-q, -q], [q, -q], [-q, q], [q, q]]) cells.push([x + dx, y + dy, q, room + half])
+    }
+  }
+  return best.half ? { x: best.x, y: best.y, size: best.half * 2 } : undefined
+}
+
+/** Half the side of the largest square centred on a point that touches no ring; negative outside.
+ *  Stops early once it is down to `enough`, where the caller has no more use for the point. */
+function clearance(rings: number[][][], px: number, py: number, enough: number) {
+  let least = Infinity
+  let within = false
+  for (const ring of rings)
+    for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+      const x = ring[a][0] - px, y = ring[a][1] - py
+      const dx = ring[b][0] - px - x, dy = ring[b][1] - py - y
+      if (y > 0 !== y + dy > 0 && x - (y * dx) / dy > 0) within = !within
+      // Edges wholly beyond the nearest one so far can't be nearer.
+      if (Math.min(x, x + dx) >= least || Math.max(x, x + dx) <= -least || Math.min(y, y + dy) >= least || Math.max(y, y + dy) <= -least) continue
+      // The nearest point of an edge is an end, or where it crosses a diagonal of the square.
+      for (const t of [0, (y - x) / (dx - dy), (-x - y) / (dx + dy)])
+        if (t >= 0 && t <= 1) least = Math.min(least, Math.max(Math.abs(x + t * dx), Math.abs(y + t * dy)))
+      if (least <= enough) return least
+    }
+  return within ? least : -least
 }

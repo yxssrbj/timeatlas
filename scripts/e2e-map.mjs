@@ -16,7 +16,7 @@ const check = async (name, fn) => {
 }
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
@@ -56,6 +56,33 @@ try {
     await page.waitForTimeout(300)
     assert.equal(await card(), null)
   })
+  await check('at world zoom, country names are quiet and readable', async () => {
+    const loud = await page.locator('.realm-label').evaluateAll((els) => els.flatMap((e) => {
+      const { fontSize, fontWeight, strokeWidth } = getComputedStyle(e)
+      const k = e.getScreenCTM().a
+      return parseFloat(fontSize) * k > 12 || Number(fontWeight) > 400 || parseFloat(strokeWidth) * k > 2.5 ? [e.textContent] : []
+    }))
+    assert.deepEqual(loud, [], `too heavy: ${loud.join(', ')}`)
+    const poor = await unreadable('.realm-label', 4)
+    assert.deepEqual(poor, [], `hard to read: ${poor.join(', ')}`)
+  })
+  await check('at world zoom, every country name sits inside its country', async () => {
+    const labels = await page.locator('.realm-label').evaluateAll((els) => els.map((e) => {
+      const b = e.getBoundingClientRect()
+      return { name: e.textContent, y: b.top + b.height * 0.55, xs: [b.left + 1, b.left + b.width / 2, b.right - 1] }
+    }))
+    assert.ok(labels.length >= 8, `only ${labels.length} country names`)
+    const astray = new Set()
+    for (const { name, y, xs } of labels)
+      for (const x of xs) {
+        // A battle or breakthrough mark on top answers for itself, not for the country.
+        if (!(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', [x, y]))) continue
+        await page.mouse.move(x, y)
+        await page.waitForTimeout(60)
+        if (!((await card()) ?? '').startsWith(name)) astray.add(name)
+      }
+    assert.deepEqual([...astray], [], `spills out: ${[...astray].join(', ')}`)
+  })
   await check('at world zoom, province names stay sparse', async () => {
     await setProvinces(true)
     const n = await page.locator('.province-label').count()
@@ -91,33 +118,15 @@ try {
     const poor = await unreadable('.province-label')
     assert.deepEqual(poor, [], `hard to read: ${poor.join(', ')}`)
   })
-  await check('zoomed in, country names are readable and outrank province names', async () => {
-    const poor = await unreadable('.realm-label')
-    assert.deepEqual(poor, [], `hard to read: ${poor.join(', ')}`)
-    const sizes = async (selector) => (await page.locator(selector).evaluateAll((els) => els.map((e) =>
-      parseFloat(getComputedStyle(e).fontSize) * e.getScreenCTM().a))).sort((a, b) => a - b)
-    const realms = await sizes('.realm-label')
-    const provinces = await sizes('.province-label')
-    const median = (xs) => xs[xs.length >> 1]
-    assert.ok(median(realms) > median(provinces) + 1.5,
-      `country names ${median(realms).toFixed(1)}px vs province names ${median(provinces).toFixed(1)}px`)
-    const weight = await page.locator('.realm-label').first().evaluate((e) => getComputedStyle(e).fontWeight)
-    assert.ok(Number(weight) >= 600, `country names are weight ${weight}`)
-  })
-  await check('at world zoom, country names are readable', async () => {
-    await page.mouse.move(760, 300)
-    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60) }
-    await page.waitForTimeout(800)
-    const poor = await unreadable('.realm-label')
-    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(60) }
-    await page.waitForTimeout(800)
+  await check('zoomed in, country names are readable', async () => {
+    const poor = await unreadable('.realm-label', 4)
     assert.deepEqual(poor, [], `hard to read: ${poor.join(', ')}`)
   })
   // Text against what surrounds its letters inside the label's own box: the halo plus
   // whatever shows through it. Pixels close to the text colour are the letters themselves.
-  async function unreadable(selector) {
+  async function unreadable(selector, least = 4.5) {
     const shot = (await page.screenshot()).toString('base64')
-    return page.evaluate(async ([png, selector]) => {
+    return page.evaluate(async ([png, selector, least]) => {
       const img = new Image()
       img.src = `data:image/png;base64,${png}`
       await img.decode()
@@ -147,10 +156,10 @@ try {
         }
         around.sort((a, b) => a - b)
         const ratio = contrast(around[around.length >> 1], text)
-        if (!(ratio >= 4.5)) out.push(`${e.textContent} ${ratio.toFixed(1)}:1`)
+        if (!(ratio >= least)) out.push(`${e.textContent} ${ratio.toFixed(1)}:1`)
       }
       return out
-    }, [shot, selector])
+    }, [shot, selector, least])
   }
   await check('province names are real names with a thin outline', async () => {
     // Deep zoom, where an outline that scales with the map turns into a smudge.

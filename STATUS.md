@@ -24,9 +24,10 @@
   the marks layer, so no label is grained. `e2e:map` checks contrast on
   real pixels.
   Names are semibold and grow with their province on screen (11-18px).
-- **Country names (2026-12-25):** semibold small caps, 13-22px, a step
-  above province names; tone averaged over five spots along the name;
-  halo a third of the text size. Collision boxes sit above the baseline.
-  `e2e:map` 17/17. Open: names can sit under the toolbar (e.g. Luba).
+- **Country names (2026-12-25):** shown only where they fit inside the
+  country (`roomFor` in `src/survey.ts` finds the roomiest spot, once per
+  name and survey). Regular small caps, 9.5-15px, thin outline. About 11
+  names at world zoom in 1700; more appear on zooming. `e2e:map` 18/18
+  at Retina density. Open: names can sit under the toolbar.
 - **Open:** deploy a public build (record narration first); launch clip
   and OG preview image.

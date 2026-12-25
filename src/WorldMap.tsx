@@ -11,7 +11,7 @@ import { campaign, openingView } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, ERAS } from './look.ts'
-import { fitOf, polygonsOf, realmAt, type Drawn } from './survey.ts'
+import { boxOf, fitOf, polygonsOf, realmAt, roomFor, type Drawn } from './survey.ts'
 import type { ProvinceShape } from './BaseMap.tsx'
 
 // deck.gl is most of the page's weight; loaded on its own, the rest of the page needn't wait.
@@ -23,14 +23,16 @@ import { usePalette } from './palette.ts'
 export type RealmFeature = Feature<Geometry, Realm>
 export type Ground = { province: string; ruler: string }
 
-/** A label needs about this much room on screen before it's worth drawing. */
-const LABEL_ROOM = 1100
+// Loose letter spacing, in ems, sets countries apart from provinces without bulk.
+const REALM_SPACING = 0.07
+// The smallest a country's name shrinks to fit inside it, in screen px.
+const NAME_LEAST = 9.5
 // Provinces are many and small, so each needs more room on screen before it gets a name.
 const PROVINCE_ROOM = 2500
 
 /** Canvas font prefixes matching each label's CSS, so measured widths match drawn ones. */
-type Variant = 'small-caps 600' | 'italic' | 'italic 600'
-const measured = new Map<string, { w: number; up: number; down: number }>()
+type Variant = 'small-caps' | 'italic' | 'italic 600'
+const measured = new Map<string, { w: number; up: number; down: number; caps: number }>()
 let ruler: CanvasRenderingContext2D | null = null
 /** A label's box on screen around its baseline. Measured, because small caps and letter
  *  spacing make any per-letter guess too narrow, and text sits above its baseline, not on it. */
@@ -42,10 +44,10 @@ function labelBox(text: string, font: number, spacing: number, variant: Variant)
     if (!ruler) throw new Error('No 2D canvas to measure map labels with')
     ruler.font = `${variant} 100px ${getComputedStyle(document.body).fontFamily}`
     const t = ruler.measureText(text)
-    m = { w: t.width / 100, up: t.fontBoundingBoxAscent / 100, down: t.fontBoundingBoxDescent / 100 }
+    m = { w: t.width / 100, up: t.fontBoundingBoxAscent / 100, down: t.fontBoundingBoxDescent / 100, caps: t.actualBoundingBoxAscent / 100 }
     measured.set(key, m)
   }
-  return { w: m.w * font + spacing * text.length, up: m.up * font, down: m.down * font }
+  return { w: m.w * font + spacing * text.length, up: m.up * font, down: m.down * font, caps: m.caps * font }
 }
 
 function useSize(ref: React.RefObject<HTMLElement | null>) {
@@ -164,27 +166,55 @@ export default function WorldMap({
   const fit = useMemo(() => fitOf(width, height), [width, height])
   const fitted = `translate(${fit.x},${fit.y}) scale(${fit.k})`
 
-  /** Where each shape's label would go, on this screen. */
+  /** Each realm and how much room it has, on this screen. */
   const spots = useMemo(() => {
     if (!drawn || !features) return []
-    return drawn.spots.map(({ i, x, y, room }) => ({
+    return drawn.spots.map(({ i, room }) => ({
+      i,
       realm: features.features[i].properties,
-      x: fit.x + fit.k * x,
-      y: fit.y + fit.k * y,
       room: room * fit.k * fit.k,
     }))
   }, [drawn, features, fit])
 
-  /** One label per realm, placed on its largest piece, with its name in the chosen year. */
+  /** One label per realm, on its largest piece, with its name in the chosen year. */
   const realmLabels = useMemo(() => {
-    const biggest = new Map<string, { name: string; x: number; y: number; room: number }>()
-    for (const { realm, x, y, room } of spots) {
+    const biggest = new Map<string, { i: number; name: string; room: number }>()
+    for (const { i, realm, room } of spots) {
       const { name } = statusOf(realm, year)
       const seen = biggest.get(name)
-      if (!seen || room > seen.room) biggest.set(name, { name, x, y, room })
+      if (!seen || room > seen.room) biggest.set(name, { i, name, room })
     }
-    return [...biggest.values()]
+    return [...biggest.values()].sort((a, b) => b.room - a.room)
   }, [spots, year])
+
+  /** Where each name fits largest inside its country, found once per name and survey. Zooming
+   *  never changes the spot, only whether the type is small enough for it yet. */
+  const nameSpots = useMemo(() => new Map<string, ReturnType<typeof roomFor>>(), [drawn])
+  const pieces = useMemo(() => {
+    const byRealm = new Map<number, Drawn['shapes']>()
+    for (const shape of drawn?.shapes ?? []) byRealm.set(shape.i, [...(byRealm.get(shape.i) ?? []), shape])
+    return byRealm
+  }, [drawn])
+  /** Whether any of a realm is in view, so names off screen aren't worked out until needed. */
+  const inView = (i: number) => {
+    const [left, top] = [(transform.invertX(0) - fit.x) / fit.k, (transform.invertY(0) - fit.y) / fit.k]
+    const [right, bottom] = [(transform.invertX(width) - fit.x) / fit.k, (transform.invertY(height) - fit.y) / fit.k]
+    return (pieces.get(i) ?? []).some((shape) => {
+      const box = boxOf(shape)
+      return box[0] < right && box[2] > left && box[1] < bottom && box[3] > top
+    })
+  }
+  const nameSpot = (i: number, name: string) => {
+    const key = `${i}|${name}`
+    if (!nameSpots.has(key)) {
+      // At size 1: the letters plus a sliver of air on every side.
+      const { w, caps } = labelBox(name, 1, REALM_SPACING, 'small-caps')
+      const [wide, tall] = [w + 0.2, caps + 0.3]
+      const box = roomFor(pieces.get(i) ?? [], wide / tall)
+      nameSpots.set(key, box && { x: box.x, y: box.y + (caps * box.size) / tall / 2, size: box.size / tall })
+    }
+    return nameSpots.get(key)
+  }
 
   const seaLabels = useMemo(() => {
     if (!projection) return []
@@ -409,23 +439,29 @@ export default function WorldMap({
         })
     }
 
-    for (const label of realmLabels
-      .filter((l) => l.room * k * k > LABEL_ROOM)
-      .sort((a, b) => b.room - a.room)) {
-      // Same growth as province names, a step larger, so a country always outranks its provinces.
-      const size = Math.min(22, Math.max(13, 13 + (Math.sqrt(label.room) * k - 100) / 40))
-      if (fits(label.x, label.y, size, label.name, 0.4, 'small-caps 600')) {
+    for (const label of realmLabels) {
+      const { w, caps } = labelBox(label.name, NAME_LEAST, REALM_SPACING * NAME_LEAST, 'small-caps')
+      // Too little land for the name in any shape, so skip the search for a spot.
+      if (w * caps > label.room * k * k || !inView(label.i)) continue
+      const spot = nameSpot(label.i, label.name)
+      const room = spot ? spot.size * fit.k * k : 0
+      // A name that would spill over its borders waits until there is room for it.
+      if (!spot || room < NAME_LEAST) continue
+      const size = Math.min(room, 15, 11 + (k - 1) * 1.6)
+      const [x, y] = [fit.x + fit.k * spot.x, fit.y + fit.k * spot.y]
+      const spacing = size * REALM_SPACING
+      if (fits(x, y, size, label.name, spacing, 'small-caps')) {
         // A long name crosses several grounds, so sample five spots along its middle.
-        const { w, up } = labelBox(label.name, size, 0.4, 'small-caps 600')
-        const spots = [-0.4, -0.2, 0, 0.2, 0.4].map((f) => groundAt(label.x + (f * w) / k, label.y - up / 3 / k))
+        const { w, up } = labelBox(label.name, size, spacing, 'small-caps')
+        const spots = [-0.4, -0.2, 0, 0.2, 0.4].map((f) => groundAt(x + (f * w) / k, y - up / 3 / k))
         out.push({
           key: `realm-${label.name}`,
           kind: 'realm',
           tone: toneAcross(spots),
-          x: label.x,
-          y: label.y,
+          x,
+          y,
           font: type(size),
-          spacing: type(0.4),
+          spacing: type(spacing),
           text: label.name,
         })
       }
@@ -451,7 +487,7 @@ export default function WorldMap({
     }
 
     return out
-  }, [seaLabels, realmLabels, provinceSpots, palette, holdings, snapshot, drawn, fit, under, provincePieces, transform, width, height, k, seaDepth])
+  }, [seaLabels, realmLabels, nameSpots, provinceSpots, palette, holdings, snapshot, drawn, fit, under, provincePieces, transform, width, height, k, seaDepth])
 
   return (
     <div ref={hostRef} className="map-host" data-survey={gainsYear} style={{ position: 'absolute', inset: 0 }}>
@@ -534,7 +570,7 @@ export default function WorldMap({
                   y={label.y}
                   fontSize={label.font}
                   letterSpacing={label.spacing}
-                  strokeWidth={label.kind === 'realm' ? label.font / 3 : label.kind === 'province' ? type(2.4) : undefined}
+                  strokeWidth={label.kind === 'sea' ? undefined : type(2.4)}
                 >
                   {label.text}
                 </text>

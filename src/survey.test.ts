@@ -31,13 +31,10 @@ test('drawn shapes, fitted to the screen, land where the sized projection put th
   assert.ok(checked > 500, `only ${checked} realms compared`)
 })
 
-test('label spots scale with the fit', () => {
+test('label room scales with the fit', () => {
   const path = geoPath(sized)
   for (const spot of drawn.spots.slice(0, 50)) {
     const f = features.features[spot.i]
-    const [x, y] = path.centroid(f)
-    const [sx, sy] = toScreen([spot.x, spot.y])
-    assert.ok(Math.abs(sx - x) < 0.5 && Math.abs(sy - y) < 0.5, `spot ${spot.i}`)
     assert.ok(Math.abs(spot.room * fit.k * fit.k - path.area(f)) / path.area(f) < 0.01, `room ${spot.i}`)
   }
 })
@@ -68,4 +65,23 @@ test('realmAt finds the realm under a point in unit space, respecting holes', as
   assert.equal(realmAt(shapes, [50, 50]), -1) // in the hole
   assert.equal(realmAt(shapes, [250, 50]), 7)
   assert.equal(realmAt(shapes, [150, 50]), -1)
+})
+
+test('roomFor finds where a name of a given shape fits largest inside a country', async () => {
+  const { roomFor } = await import('./survey.ts')
+  const box = (x0: number, y0: number, x1: number, y1: number) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]
+  const near = (got: number, want: number, slack: number) => assert.ok(Math.abs(got - want) <= slack, `${got} vs ${want}`)
+  // A 5:1 name fills a 5:1 country.
+  const flat = roomFor([{ i: 0, rings: [box(0, 0, 100, 20)] }], 5)!
+  near(flat.size, 20, 1); near(flat.x, 50, 3); near(flat.y, 10, 1)
+  // The same name in a tall country is limited by its width.
+  near(roomFor([{ i: 0, rings: [box(0, 0, 20, 100)] }], 5)!.size, 4, 0.3)
+  // A U-shape's centre of mass is in the gap: the name goes in its wide base instead.
+  const u = [[0, 0], [10, 0], [10, 70], [90, 70], [90, 0], [100, 0], [100, 100], [0, 100], [0, 0]]
+  const base = roomFor([{ i: 0, rings: [u] }], 4)!
+  near(base.size, 25, 1); near(base.y, 87, 5)
+  // A lake in the middle is not land, and the bigger of two islands wins.
+  const lake = roomFor([{ i: 0, rings: [box(0, 0, 100, 100), box(20, 40, 80, 60)] }], 1)!
+  near(lake.size, 40, 2)
+  near(roomFor([{ i: 0, rings: [box(0, 0, 5, 5)] }, { i: 0, rings: [box(50, 50, 90, 60)] }], 4)!.x, 70, 2)
 })

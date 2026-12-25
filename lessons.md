@@ -29,6 +29,10 @@
 - **On mid-tone ground, the halo does the work.** No text colour reaches
   4.5:1 on mid-grey; pick the tone from the ground and give it a solid
   outline. Judge it on screenshot pixels, not on CSS values.
-- **Long names cross many grounds; scale the halo with the text.** A
-  tone from one point misreads them, so average spots along the name;
-  a fixed-width halo shrinks relative to bigger type.
+- **Fix where a map name sits before styling it.** Bigger, bolder names
+  with thick outlines looked ugly; names that fit inside their country
+  read fine small and thin. Average the tone over spots along the name.
+- **Measure contrast at Retina density.** At 1x, thin outlines score far
+  lower than the user sees, which pushed the outline too thick.
+- **Start `waitForResponse` before the click.** Started after, it missed
+  the file and cost every bench run 60 silent seconds.
