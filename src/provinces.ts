@@ -67,13 +67,15 @@ const luminance = ([r, g, b]: number[]) => {
   const c = [r, g, b].map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
-/** Which label tone reads best on a province drawn in `colour` over `ground`, the colour of the
- *  land beneath it (about rgb(105,104,92) on screen when unknown). The fill is 55% opaque, so
- *  the blend of the two is what the name actually sits on; nobody's province shows the ground.
- *  `shade` is how much the paper's rim darkens that spot, 0 to 1. */
-export function toneOn(colour: string | undefined, ground: number[] = [105, 104, 92], shade = 0): 'on-light' | 'on-dark' {
-  const rgb = colour?.match(/\d+/g)?.map(Number)
-  const under = luminance((rgb ? rgb.map((v, i) => 0.55 * v + 0.45 * ground[i]) : ground).map((v) => v * (1 - shade)))
+/** Which label tone reads best on the ground under a name, sampled at one or more spots: a
+ *  province drawn in `colour` over `ground`, the land beneath it (about rgb(105,104,92) on screen
+ *  when unknown). The fill is 55% opaque, so the blend is what the name sits on; nobody's
+ *  province shows the ground. `shade` is how much the paper's rim darkens that spot, 0 to 1. */
+export function toneAcross(spots: { colour?: string; ground?: number[]; shade?: number }[]): 'on-light' | 'on-dark' {
+  const under = spots.reduce((sum, { colour, ground = [105, 104, 92], shade = 0 }) => {
+    const rgb = colour?.match(/\d+/g)?.map(Number)
+    return sum + luminance((rgb ? rgb.map((v, i) => 0.55 * v + 0.45 * ground[i]) : ground).map((v) => v * (1 - shade)))
+  }, 0) / spots.length
   // Dark text #1b140b against light text #f2e6cc: whichever has more contrast wins.
   const dark = (under + 0.05) / (luminance([27, 20, 11]) + 0.05)
   const light = (luminance([242, 230, 204]) + 0.05) / (under + 0.05)

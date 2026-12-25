@@ -17,7 +17,7 @@ import type { ProvinceShape } from './BaseMap.tsx'
 // deck.gl is most of the page's weight; loaded on its own, the rest of the page needn't wait.
 const BaseMap = lazy(() => import('./BaseMap.tsx'))
 import { statusOf } from './status.ts'
-import { inBounds, rulerAt, toneOn, type Holdings, type ProvinceFeatures } from './provinces.ts'
+import { inBounds, rulerAt, toneAcross, type Holdings, type ProvinceFeatures } from './provinces.ts'
 import { usePalette } from './palette.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
@@ -29,22 +29,23 @@ const LABEL_ROOM = 1100
 const PROVINCE_ROOM = 2500
 
 /** Canvas font prefixes matching each label's CSS, so measured widths match drawn ones. */
-type Variant = 'small-caps' | 'italic' | 'italic 600'
-const widths = new Map<string, number>()
+type Variant = 'small-caps 600' | 'italic' | 'italic 600'
+const measured = new Map<string, { w: number; up: number; down: number }>()
 let ruler: CanvasRenderingContext2D | null = null
-/** A label's width on screen. Measured, because small caps and letter spacing make any
- *  per-letter guess too narrow and let labels overlap. */
-function labelWidth(text: string, font: number, spacing: number, variant: Variant) {
+/** A label's box on screen around its baseline. Measured, because small caps and letter
+ *  spacing make any per-letter guess too narrow, and text sits above its baseline, not on it. */
+function labelBox(text: string, font: number, spacing: number, variant: Variant) {
   const key = `${variant}|${text}`
-  let w = widths.get(key)
-  if (w === undefined) {
+  let m = measured.get(key)
+  if (m === undefined) {
     ruler ??= document.createElement('canvas').getContext('2d')
     if (!ruler) throw new Error('No 2D canvas to measure map labels with')
     ruler.font = `${variant} 100px ${getComputedStyle(document.body).fontFamily}`
-    w = ruler.measureText(text).width / 100
-    widths.set(key, w)
+    const t = ruler.measureText(text)
+    m = { w: t.width / 100, up: t.fontBoundingBoxAscent / 100, down: t.fontBoundingBoxDescent / 100 }
+    measured.set(key, m)
   }
-  return w * font + spacing * text.length
+  return { w: m.w * font + spacing * text.length, up: m.up * font, down: m.down * font }
 }
 
 function useSize(ref: React.RefObject<HTMLElement | null>) {
@@ -216,21 +217,28 @@ export default function WorldMap({
     })
   }, [provinces, path])
   const palette = usePalette()
-  /** Which realm lies under each province's label, filled in only for names that get placed. */
-  const groundOf = useMemo(() => new Map<number, number>(), [drawn])
-  /** Dark names on light ground, light names on dark: the province's colour over the realm below. */
-  const toneOf = (spot: { i: number; x: number; y: number }) => {
+  /** Provinces as flat pieces, for the same cheap point test the realms use. */
+  const provincePieces = useMemo(() => provinceRings.flatMap((polygons, i) => polygons.map((rings) => ({ i, rings }))), [provinceRings])
+  /** The realm under each province label's fixed spot. Country labels sample spots that move
+   *  with zoom, so those aren't kept. */
+  const under = useMemo(() => new Map<number, number>(), [drawn])
+  /** What a label sees at one spot: the province's colour over the realm below, darkened by the
+   *  paper's rim. A province label passes its own province, skipping that lookup. */
+  const groundAt = (x: number, y: number, known?: number) => {
     // The paper's rim (theme.css .paper): black up to 55%, from 55% to 100% of an ellipse 75% of the screen.
-    const d = Math.hypot((transform.applyX(spot.x) - width / 2) / (0.75 * width), (transform.applyY(spot.y) - height / 2) / (0.75 * height))
+    const d = Math.hypot((transform.applyX(x) - width / 2) / (0.75 * width), (transform.applyY(y) - height / 2) / (0.75 * height))
     const shade = 0.55 * Math.min(1, Math.max(0, (d - 0.55) / 0.45))
-    let realm = groundOf.get(spot.i)
+    const unit = [(x - fit.x) / fit.k, (y - fit.y) / fit.k]
+    let realm = known === undefined ? undefined : under.get(known)
     if (realm === undefined) {
-      realm = drawn ? realmAt(drawn.shapes, [(spot.x - fit.x) / fit.k, (spot.y - fit.y) / fit.k]) : -1
-      groundOf.set(spot.i, realm)
+      realm = drawn ? realmAt(drawn.shapes, unit) : -1
+      if (known !== undefined) under.set(known, realm)
     }
+    const province = known ?? realmAt(provincePieces, unit)
     const hue = realm >= 0 ? drawn?.hue[realm] ?? -1 : -1
-    const ground = palette?.rgba[hue >= 0 ? `hue-${hue + 1}` : 'unclaimed']
-    return toneOn(snapshot === null ? undefined : rulerAt(holdings, snapshot, spot.i)?.[1], ground?.slice(0, 3), shade)
+    const ground = palette?.rgba[hue >= 0 ? `hue-${hue + 1}` : 'unclaimed'].slice(0, 3)
+    const colour = snapshot === null || province < 0 ? undefined : rulerAt(holdings, snapshot, province)?.[1]
+    return { colour, ground, shade }
   }
   /** Each province in its ruler's colour for the surveyed year. */
   const provinceShapes = useMemo((): ProvinceShape[] | undefined => {
@@ -375,12 +383,11 @@ export default function WorldMap({
     }[] = []
 
     const fits = (x: number, y: number, font: number, text: string, spacing: number, variant: Variant) => {
-      const w = labelWidth(text, font, spacing, variant)
-      const h = font * 1.15
+      const { w, up, down } = labelBox(text, font, spacing, variant)
       const sx = transform.applyX(x)
       const sy = transform.applyY(y)
-      if (sx - w / 2 < 4 || sx + w / 2 > width - 4 || sy - h < 4 || sy + h > height - 4) return false
-      const box = [sx - w / 2, sy - h / 2, sx + w / 2, sy + h / 2]
+      const box = [sx - w / 2, sy - up, sx + w / 2, sy + down]
+      if (box[0] < 4 || box[2] > width - 4 || box[1] < 4 || box[3] > height - 4) return false
       if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]))
         return false
       taken.push(box)
@@ -405,16 +412,23 @@ export default function WorldMap({
     for (const label of realmLabels
       .filter((l) => l.room * k * k > LABEL_ROOM)
       .sort((a, b) => b.room - a.room)) {
-      if (fits(label.x, label.y, 10.5, label.name, 0.4, 'small-caps'))
+      // Same growth as province names, a step larger, so a country always outranks its provinces.
+      const size = Math.min(22, Math.max(13, 13 + (Math.sqrt(label.room) * k - 100) / 40))
+      if (fits(label.x, label.y, size, label.name, 0.4, 'small-caps 600')) {
+        // A long name crosses several grounds, so sample five spots along its middle.
+        const { w, up } = labelBox(label.name, size, 0.4, 'small-caps 600')
+        const spots = [-0.4, -0.2, 0, 0.2, 0.4].map((f) => groundAt(label.x + (f * w) / k, label.y - up / 3 / k))
         out.push({
           key: `realm-${label.name}`,
           kind: 'realm',
+          tone: toneAcross(spots),
           x: label.x,
           y: label.y,
-          font: type(10.5),
+          font: type(size),
           spacing: type(0.4),
           text: label.name,
         })
+      }
     }
 
     // Placed last, so a province name never pushes out a country's.
@@ -427,7 +441,7 @@ export default function WorldMap({
         out.push({
           key: `province-${spot.name}-${spot.x}`,
           kind: 'province',
-          tone: toneOf(spot),
+          tone: toneAcross([groundAt(spot.x, spot.y, spot.i)]),
           x: spot.x,
           y: spot.y,
           font: type(size),
@@ -437,7 +451,7 @@ export default function WorldMap({
     }
 
     return out
-  }, [seaLabels, realmLabels, provinceSpots, palette, holdings, snapshot, drawn, fit, groundOf, transform, width, height, k, seaDepth])
+  }, [seaLabels, realmLabels, provinceSpots, palette, holdings, snapshot, drawn, fit, under, provincePieces, transform, width, height, k, seaDepth])
 
   return (
     <div ref={hostRef} className="map-host" data-survey={gainsYear} style={{ position: 'absolute', inset: 0 }}>
@@ -520,7 +534,7 @@ export default function WorldMap({
                   y={label.y}
                   fontSize={label.font}
                   letterSpacing={label.spacing}
-                  strokeWidth={label.kind === 'realm' ? type(2.6) : label.kind === 'province' ? type(2.4) : undefined}
+                  strokeWidth={label.kind === 'realm' ? label.font / 3 : label.kind === 'province' ? type(2.4) : undefined}
                 >
                   {label.text}
                 </text>

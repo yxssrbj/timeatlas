@@ -238,12 +238,13 @@ body {
 
 .realm-label {
   text-anchor: middle;
-  fill: var(--ink);
-  stroke: var(--paper);
-  stroke-opacity: 0.55;
-  paint-order: stroke fill;
   font-variant: small-caps;
+  font-weight: 600;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
 }
+.realm-label.on-dark { fill: #f2e6cc; stroke: #1b140b; }
+.realm-label.on-light { fill: #1b140b; stroke: #f2e6cc; }
 
 /* Fixed tones, not era tokens: each must contrast with the province it sits on in any era. */
 .province-label {

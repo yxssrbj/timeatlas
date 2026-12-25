@@ -29,3 +29,6 @@
 - **On mid-tone ground, the halo does the work.** No text colour reaches
   4.5:1 on mid-grey; pick the tone from the ground and give it a solid
   outline. Judge it on screenshot pixels, not on CSS values.
+- **Long names cross many grounds; scale the halo with the text.** A
+  tone from one point misreads them, so average spots along the name;
+  a fixed-width halo shrinks relative to bigger type.
