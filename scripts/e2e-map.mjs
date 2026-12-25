@@ -87,6 +87,21 @@ try {
     const hit = provinces.find((p) => realms.some((r) => p[0] < r[2] && p[2] > r[0] && p[1] < r[3] && p[3] > r[1]))
     assert.equal(hit, undefined, 'a province name covers a country name')
   })
+  await check('province names are real names with a thin outline', async () => {
+    // Deep zoom, where an outline that scales with the map turns into a smudge.
+    await page.mouse.move(760, 300)
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(60) }
+    await page.waitForTimeout(1200)
+    const labels = await page.locator('.province-label').evaluateAll((els) => els.map((e) => ({
+      text: e.textContent,
+      outline: parseFloat(getComputedStyle(e).strokeWidth) * e.getScreenCTM().a,
+    })))
+    assert.equal(labels.find((l) => l.text === 'XXX'), undefined, 'a placeholder name is shown')
+    const thick = labels.find((l) => l.outline > 3)
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60) }
+    await page.waitForTimeout(800)
+    assert.equal(thick, undefined, `${thick?.text} has a ${thick?.outline.toFixed(1)}px outline`)
+  })
   await check('turning provinces off hides their names', async () => {
     await setProvinces(false)
     assert.equal(await page.locator('.province-label').count(), 0)

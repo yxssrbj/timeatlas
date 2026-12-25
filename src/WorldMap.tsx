@@ -205,6 +205,8 @@ export default function WorldMap({
   const provinceSpots = useMemo(() => {
     if (!provinces || !path) return []
     return provinces.features.flatMap((f) => {
+      // Chronas names one shape with its "XXX" placeholder; it has no name to show.
+      if (f.properties.name === 'XXX') return []
       const room = path.area(f)
       const [x, y] = path.centroid(f)
       return !room || Number.isNaN(x) ? [] : [{ name: f.properties.name, x, y, room }]
@@ -491,7 +493,7 @@ export default function WorldMap({
                   y={label.y}
                   fontSize={label.font}
                   letterSpacing={label.spacing}
-                  strokeWidth={label.kind === 'realm' ? type(2.6) : undefined}
+                  strokeWidth={label.kind === 'realm' ? type(2.6) : label.kind === 'province' ? type(2) : undefined}
                 >
                   {label.text}
                 </text>
