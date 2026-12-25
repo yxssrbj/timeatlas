@@ -42,12 +42,12 @@ try {
   }))
 
   await check('hovering a country names it', async () => {
-    await page.mouse.move(760, 300)
+    await page.mouse.move(850, 215)
     await page.waitForTimeout(300)
     assert.match((await card()) ?? '', /Ottoman Empire/)
   })
   await check('clicking a country opens its panel', async () => {
-    await page.mouse.click(760, 300)
+    await page.mouse.click(850, 215)
     await page.locator('aside.panel').first().waitFor({ timeout: 3000 })
     await closePanel()
   })
@@ -99,7 +99,7 @@ try {
   })
   await check('the wheel zooms the map', async () => {
     const before = await view()
-    await page.mouse.move(760, 300)
+    await page.mouse.move(760, 250)
     for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(60) }
     await page.waitForTimeout(400)
     assert.notEqual(await view(), before)
@@ -171,7 +171,7 @@ try {
   }
   await check('province names are real names with a thin outline', async () => {
     // Deep zoom, where an outline that scales with the map turns into a smudge.
-    await page.mouse.move(760, 300)
+    await page.mouse.move(760, 250)
     for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(60) }
     await page.waitForTimeout(1200)
     const labels = await page.locator('.province-label').evaluateAll((els) => els.map((e) => ({
@@ -234,6 +234,45 @@ try {
     await page.mouse.click(x, y)
     await page.locator('aside.panel.found').first().waitFor({ timeout: 3000 })
     await closePanel()
+  })
+  await check('the timeline plots the centuries and can be clicked and read', async () => {
+    const slider = page.locator('input[type=range]')
+    const at = async (year) => {
+      const plot = await page.locator('.pulse').boundingBox()
+      const { min, max } = await slider.evaluate((e) => ({ min: Number(e.min), max: Number(e.max) }))
+      return [plot.x + ((year - min + 0.5) / (max - min + 1)) * plot.width, plot.y + plot.height / 2]
+    }
+    const civil = await at(1863)
+    await page.mouse.move(...civil)
+    await page.waitForTimeout(150)
+    assert.match(await page.locator('.years .tip').innerText(), /1863[\s\S]*209 battles[\s\S]*American Civil War/)
+    for (const year of [1500, 1863, 1944]) {
+      await page.mouse.click(...(await at(year)))
+      assert.equal(await slider.inputValue(), String(year))
+      const needle = await page.locator('.pulse .needle').boundingBox()
+      assert.ok(Math.abs(needle.x + needle.width / 2 - (await at(year))[0]) < 1, `needle is off at ${year}`)
+    }
+    await slider.press('ArrowLeft')
+    assert.equal(await slider.inputValue(), '1943')
+  })
+  await check('timeline names never overlap, and it leaves the whole map in view', async () => {
+    for (const [width, panel] of [[1440], [1440, true], [1200], [1100], [760], [390]]) {
+      await page.setViewportSize({ width, height: 900 })
+      if (panel) await page.locator('.wars li').first().click()
+      await page.waitForTimeout(400)
+      const peaks = (await page.locator('.pulse .peak:visible, .pulse .tick:visible').evaluateAll((els) => els.map((e) => {
+        const b = e.getBoundingClientRect()
+        return [b.left, b.top, b.right, b.bottom, e.textContent]
+      })))
+      const hit = peaks.find((a) => peaks.some((b) => a !== b && a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]))
+      assert.equal(hit, undefined, `${hit?.[4]} overlaps at ${width}px`)
+      if (panel) await closePanel()
+      const [map, dock] = [await page.locator('.map-host').boundingBox(), await page.locator('.years').boundingBox()]
+      assert.ok(map.y + map.height <= dock.y + 1, `the timeline covers the map at ${width}px`)
+      const wars = await page.locator('.wars').boundingBox()
+      assert.ok(!wars || wars.y + wars.height <= dock.y, `the wars list is under the timeline at ${width}px`)
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
   })
   await check('no page errors', async () => assert.deepEqual(errors, []))
 } finally {

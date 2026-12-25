@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { geoBounds, geoContains, geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoBounds, geoContains, geoPath } from 'd3-geo'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import type { Feature, Geometry } from 'geojson'
@@ -11,7 +11,7 @@ import { campaign, openingView } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, ERAS } from './look.ts'
-import { boxOf, fitOf, halves, polygonsOf, realmAt, roomFor, type Drawn } from './survey.ts'
+import { boxOf, fitOf, halves, polygonsOf, realmAt, roomFor, worldIn, type Drawn } from './survey.ts'
 import type { ProvinceShape } from './BaseMap.tsx'
 
 // deck.gl is most of the page's weight; loaded on its own, the rest of the page needn't wait.
@@ -158,13 +158,7 @@ export default function WorldMap({
 
   const projection = useMemo(() => {
     if (!width || !height) return null
-    return geoNaturalEarth1().fitExtent(
-      [
-        [8, 8],
-        [width - 8, height - 8],
-      ],
-      { type: 'Sphere' },
-    )
+    return worldIn(width, height)
   }, [width, height])
 
   const path = useMemo(() => (projection ? geoPath(projection) : null), [projection])
@@ -506,7 +500,7 @@ export default function WorldMap({
   }, [seaLabels, realmLabels, nameSpots, provinceSpots, palette, holdings, snapshot, drawn, fit, under, provincePieces, transform, width, height, k, seaDepth])
 
   return (
-    <div ref={hostRef} className="map-host" data-survey={gainsYear} style={{ position: 'absolute', inset: 0 }}>
+    <div ref={hostRef} className="map-host" data-survey={gainsYear}>
       <Suspense fallback={null}>
         <BaseMap
           drawn={drawn}

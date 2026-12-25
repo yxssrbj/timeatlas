@@ -29,6 +29,8 @@ import { km2, reachOf } from './reach.ts'
 import { landSince, loadTransfers, type Transfers } from './transfers.ts'
 import { BREAKTHROUGHS, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, fillOf } from './look.ts'
+import { mainWar } from './timeline.ts'
+import { Timeline } from './Timeline.tsx'
 import { loadSurvey, type Survey } from './survey.ts'
 import { findable, lookup, placePerson, type Spot, type Suggestion } from './search'
 import { statusOf, type Status } from './status.ts'
@@ -146,6 +148,7 @@ export default function App() {
   }, [])
 
   const fought = useMemo(() => battlesIn(conflicts.battles, year), [conflicts, year])
+  const fightingIn = useMemo(() => mainWar(conflicts, year), [conflicts, year])
   const warring = useMemo(() => warsIn(conflicts.wars, year), [conflicts, year])
 
   // Hovering a war previews who fought it; clicking one keeps that showing.
@@ -910,12 +913,13 @@ export default function App() {
       <div className="years">
         <div className="read">
           <span className="year">{year}</span>
+          <i className="era">{era.name}</i>
           <span className="note">
-            {shown === null
-              ? 'loading…'
-              : shown === year
-                ? 'borders surveyed this year'
-                : `nearest survey: ${shown}`}
+            {[
+              conflicts.battles.length > 0 && `${fought.length} ${fought.length === 1 ? 'battle' : 'battles'}`,
+              fightingIn,
+              shown === null ? 'loading…' : shown === year ? 'borders surveyed this year' : `borders from ${shown}`,
+            ].filter(Boolean).join(' · ')}
           </span>
           <button className="layer" aria-pressed={findsOn} onClick={() => setFindsOn((on) => !on)}>
             Breakthroughs
@@ -928,20 +932,7 @@ export default function App() {
             Provinces
           </button>
         </div>
-        <input
-          type="range"
-          min={FIRST}
-          max={LAST}
-          step={1}
-          value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
-          onPointerDown={() => {
-            const root = document.documentElement
-            root.dataset.scrubbing = ''
-            addEventListener('pointerup', () => delete root.dataset.scrubbing, { once: true })
-          }}
-          aria-label="Year"
-        />
+        <Timeline conflicts={conflicts} year={year} first={FIRST} last={LAST} onYear={setYear} />
       </div>
     </div>
   )

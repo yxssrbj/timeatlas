@@ -1,17 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { geoNaturalEarth1, geoPath } from 'd3-geo'
+import { geoPath } from 'd3-geo'
 import { realmsOf } from './borders.ts'
 import { lookOf } from './look.ts'
-import { drawSurvey, fitOf } from './survey.ts'
+import { drawSurvey, fitOf, worldIn } from './survey.ts'
 
 const features = realmsOf(JSON.parse(readFileSync('public/borders/1700.json', 'utf8')))
 const drawn = drawSurvey(features, [])
 
 // The map as WorldMap used to draw it: projected straight to a 1440x900 screen.
 const [width, height] = [1440, 900]
-const sized = geoNaturalEarth1().fitExtent([[8, 8], [width - 8, height - 8]], { type: 'Sphere' })
+const sized = worldIn(width, height)
 const fit = fitOf(width, height)
 const toScreen = ([x, y]: number[]) => [fit.x + fit.k * x, fit.y + fit.k * y]
 
@@ -93,4 +93,15 @@ test('halves breaks a name into its two most even lines, or not at all', async (
   assert.deepEqual(halves('Viceroyalty of New Spain', letters), ['Viceroyalty', 'of New Spain'])
   assert.deepEqual(halves('Polish–Lithuanian Commonwealth', letters), ['Polish–Lithuanian', 'Commonwealth'])
   assert.equal(halves('Tibet', letters), undefined)
+})
+
+test('the world is drawn as big as the map allows, with every inhabited shore in view', () => {
+  for (const [w, h] of [[1440, 702], [1100, 702], [1920, 880], [390, 580]]) {
+    const at = worldIn(w, h)
+    // Cape Horn, New Zealand's Stewart Island, and the far north.
+    for (const place of [[-67.3, -56], [168, -47.2], [-40, 83.6]] as [number, number][]) {
+      const [x, y] = at(place)!
+      assert.ok(x > 0 && x < w && y > 0 && y < h, `${place} at ${x},${y} in ${w}x${h}`)
+    }
+  }
 })

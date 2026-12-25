@@ -30,5 +30,11 @@
   names break onto two lines when one won't fit. About 16 names at
   world zoom in 1700; more appear on zooming. `e2e:map` 18/18
   at Retina density. Open: names can sit under the toolbar.
+- **Timeline (2026-12-25):** the slider is drawn as "Pulse"
+  (`src/Timeline.tsx`, `src/timeline.ts`): battles per year up (square
+  root scale), wars underway down, each era in its accent. A real range
+  input lies over it unseen. Full width, `--dock` tall; the map ends
+  where it starts and lets Antarctica run off the edge. `e2e:map` 20/20.
+  Counts are Wikidata's, so they lean European and North American.
 - **Open:** deploy a public build (record narration first); launch clip
   and OG preview image.

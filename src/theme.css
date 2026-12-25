@@ -26,35 +26,35 @@
 /* --tint and --mix say what the realms are washed with and how much; --lift and --vivid how
    much lighter and stronger they are first. The hue itself never changes. */
 /* Parchment and brass. */
-:root[data-era='sail'] {
+[data-era='sail'] {
   --sea: #1d150c; --shelf: #7a5c33; --coast: #f0cf8e; --line: #241405;
   --paper: #241a10; --ink: #f2dfb8; --ink-soft: #b99e72; --gold: #e0a94f;
   --tint: #b98a45; --mix: 25%; --lift: 0.02; --vivid: 1.15;
   --relief: 1; --coast-o: 0.75;
 }
 /* A pale printed atlas. */
-:root[data-era='light'] {
+[data-era='light'] {
   --sea: #10201f; --shelf: #4f8077; --coast: #f3ecd0; --line: #10201c;
   --paper: #172826; --ink: #eee9d3; --ink-soft: #9fb0a0; --gold: #a9c98f;
   --tint: #cfc7a4; --mix: 22%; --lift: 0.07; --vivid: 1.1;
   --relief: 0.8; --coast-o: 0.8;
 }
 /* Soot and copper. */
-:root[data-era='steam'] {
+[data-era='steam'] {
   --sea: #121113; --shelf: #4c4645; --coast: #d08a5a; --line: #050505;
   --paper: #1c1a1b; --ink: #eadfd6; --ink-soft: #a3958c; --gold: #dc8450;
   --tint: #5a5150; --mix: 28%; --lift: -0.02; --vivid: 1.15;
   --relief: 1; --coast-o: 0.7;
 }
 /* Night blue and lamplight. */
-:root[data-era='electric'] {
+[data-era='electric'] {
   --sea: #0a1026; --shelf: #3a4c91; --coast: #ffd27a; --line: #070a18;
   --paper: #121936; --ink: #f7ebcf; --ink-soft: #a3a6c4; --gold: #ffc65c;
   --tint: #3b3f73; --mix: 16%; --lift: 0.02; --vivid: 1.35;
   --relief: 0.75; --coast-o: 0.85;
 }
 /* Black, and the cyan of a screen. */
-:root[data-era='space'] {
+[data-era='space'] {
   --sea: #050b12; --shelf: #17566b; --coast: #7fe3f5; --line: #03070c;
   --paper: #0b1620; --ink: #e2f1f5; --ink-soft: #86a3ae; --gold: #63d6ee;
   --tint: #2c7f96; --mix: 24%; --lift: 0.03; --vivid: 1.45;
@@ -88,6 +88,8 @@
   /* The detail panel's width. The year stamp steps aside by exactly this much, so the
      two are set from one place rather than drifting apart. */
   --panel-w: min(26rem, 90vw);
+  /* The timeline's height. The map ends where it starts, and what floats above it is set from it. */
+  --dock: 12.4rem;
 
   /* Named one by one: `all` leaves custom properties out. */
   transition: 900ms ease;
@@ -114,7 +116,7 @@ body {
 
 /* --- map ------------------------------------------------------------- */
 
-.map-host { cursor: grab; }
+.map-host { position: absolute; inset: 0 0 var(--dock); cursor: grab; }
 .map-host:active { cursor: grabbing; }
 /* The SVG layer of per-year marks over the GPU base (BaseMap.tsx draws the sea, realms,
    coast, borders, relief and provinces, from the theme tokens below). */
@@ -267,20 +269,67 @@ body {
 
 /* --- year slider ----------------------------------------------------- */
 
+/* Along the bottom, edge to edge: every year gets its few pixels. */
 .years {
   position: absolute;
-  left: 50%; bottom: 1.4rem;
-  transform: translateX(-50%);
-  width: min(44rem, calc(100% - 3rem));
-  padding: 0.7rem 1.1rem 0.9rem;
+  inset: auto 0 0;
+  height: var(--dock);
+  display: flex; flex-direction: column;
+  padding: 0.55rem 1.5rem 0.5rem;
   background: var(--paper);
-  border: 1px solid var(--rule);
-  box-shadow: 0 2px 14px #00000026;
+  border-top: 1px solid var(--rule);
 }
-.years .read { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; }
-.years .year { font-size: 1.5rem; font-weight: 600; letter-spacing: 0.02em; }
-.years .note { flex: 1; min-width: max-content; font-size: 0.78rem; color: var(--ink-soft); }
-.years input { width: 100%; margin-top: 0.4rem; accent-color: var(--gold); }
+/* An open panel runs to the bottom of the page, so the timeline makes room for it. */
+.app.reading .years { right: var(--panel-w); }
+.years .read { display: flex; align-items: baseline; gap: 0.3rem 0.9rem; }
+.years .year { font-size: 1.65rem; line-height: 1.15; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.years .era { color: var(--gold); white-space: nowrap; }
+.years .note {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 0.82rem; color: var(--ink-soft); font-variant-numeric: lining-nums;
+}
+
+.pulse { container-type: inline-size; position: relative; flex: 1; font-size: 0.76rem; color: var(--ink-soft); font-variant-numeric: lining-nums; }
+.pulse .plot { position: absolute; inset: 1.5rem 0 1.4rem; }
+.pulse .plot > div { position: absolute; inset: 0; }
+.pulse svg { display: block; width: 100%; height: 100%; }
+.pulse .ahead { opacity: 0.32; }
+.pulse .fought { fill: var(--gold); }
+.pulse .underway { fill: var(--ink-soft); opacity: 0.5; }
+.pulse .peak { position: absolute; transform: translate(-50%, calc(-100% - 0.2rem)); white-space: nowrap; line-height: 1.2; }
+.pulse .peak.before { transform: translate(calc(-100% + 0.4rem), calc(-100% - 0.2rem)); }
+.pulse .peak.after { transform: translate(-0.4rem, calc(-100% - 0.2rem)); }
+.pulse .tick { position: absolute; bottom: 0; transform: translateX(-50%); line-height: 1.2; }
+.pulse .tick::before { content: ''; position: absolute; left: 50%; bottom: 100%; height: 0.25rem; border-left: 1px solid var(--rule); }
+.pulse .tick:first-of-type { transform: none; }
+.pulse .tick:first-of-type::before { left: 0; }
+.pulse input { position: absolute; top: 0; bottom: 0; width: auto; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; -webkit-appearance: none; appearance: none; }
+.pulse input::-webkit-slider-runnable-track { height: 100%; }
+.pulse input::-webkit-slider-thumb { -webkit-appearance: none; width: 1rem; height: 100%; }
+.pulse input::-moz-range-thumb { width: 1rem; height: 100%; border: 0; }
+.pulse .needle { position: absolute; top: 0.3rem; bottom: 1.4rem; width: 1.5px; transform: translateX(-50%); background: var(--ink); pointer-events: none; }
+.pulse .needle::before { content: ''; position: absolute; left: 50%; top: 0; width: 0.5rem; height: 0.5rem; border-radius: 50%; transform: translate(-50%, -50%); background: var(--ink); }
+.pulse input:focus-visible + .needle::before { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pulse .tip {
+  /* Above the timeline, clear of its buttons. */
+  position: absolute; bottom: calc(100% + 3.2rem); transform: translateX(-50%);
+  width: max-content; max-width: 16rem; padding: 0.35rem 0.65rem;
+  pointer-events: none; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--gold); font-size: 0.84rem; line-height: 1.35;
+}
+.pulse .tip b { color: var(--gold); }
+/* By its own width, not the window's: an open panel narrows it too. */
+@container (max-width: 70rem) { .pulse .peak:not(.major) { display: none; } }
+@media (max-width: 40rem) {
+  .app.reading .years { right: 0; }
+  .years { padding-inline: 1rem; }
+  .years .read { flex-wrap: wrap; }
+  .years .note { flex-basis: 100%; order: 1; }
+  /* The corner stamp already names the era. */
+  .years .era { display: none; }
+  .years .year { flex: 1; }
+  .pulse .peak, .pulse .tick.half { display: none; }
+}
 
 /* --- search ---------------------------------------------------------- */
 
@@ -362,7 +411,7 @@ body {
 
 .wars {
   position: absolute;
-  left: 1.2rem; bottom: 1.4rem;
+  left: 1.2rem; bottom: calc(var(--dock) + 0.9rem);
   width: min(19rem, calc(100% - 2.4rem));
   padding: 0.6rem 0.8rem 0.7rem;
   background: var(--paper);
@@ -383,8 +432,6 @@ body {
 .wars h2 button:focus-visible { outline: 1px solid var(--gold); }
 .wars:not(.open) h2 { margin: 0; }
 .wars:not(.open) :is(ul, .more) { display: none; }
-/* On a phone the slider spans the width, so the list sits on top of it, not under it. */
-@media (max-width: 40rem) { .wars { bottom: 9.4rem; } }
 .wars ul { list-style: none; margin: 0; padding: 0; }
 .wars li {
   display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem;
@@ -546,7 +593,7 @@ body {
 .step button:disabled { color: var(--ink-soft); opacity: 0.6; cursor: default; }
 
 .caption {
-  position: absolute; left: 50%; bottom: 7.6rem; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: calc(var(--dock) + 0.9rem); transform: translateX(-50%);
   display: flex; align-items: flex-end; gap: 1rem;
   width: min(40rem, calc(100% - 3rem)); padding: 0.7rem 1rem;
   background: #10151ae6; border: 1px solid var(--rule);

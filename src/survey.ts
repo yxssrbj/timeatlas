@@ -77,10 +77,14 @@ export function drawSurvey(features: RealmFeatures, gains: Gain[]): Drawn {
   }
 }
 
-/** The scale and offset that put unit space onto a width x height map, matching the
- *  sized projection WorldMap uses for everything else. */
+/** The projection that fits the world to a width x height map. The bottom tenth, Antarctica's
+ *  empty ice, may run past the edge: the inhabited world is drawn bigger for it. */
+export const worldIn = (width: number, height: number) =>
+  geoNaturalEarth1().fitExtent([[8, 8], [width - 8, height * 1.12]], { type: 'Sphere' })
+
+/** The scale and offset that put unit space onto a width x height map. */
 export function fitOf(width: number, height: number) {
-  const sized = geoNaturalEarth1().fitExtent([[8, 8], [width - 8, height - 8]], { type: 'Sphere' })
+  const sized = worldIn(width, height)
   const [x, y] = sized.translate()
   return { k: sized.scale() / UNIT, x, y }
 }
