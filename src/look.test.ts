@@ -38,7 +38,7 @@ test('a border touching a big realm is crisp', () => {
 })
 
 test('far-apart realms are all coast, and unclaimed land takes no hue', () => {
-  const look = lookOf(realms(box('A', 0, 0, 1, 1), box('Unclaimed', 5, 5, 6, 6)))
+  const look = lookOf(realms(box('A', 0, 0, 1, 1), box('No borders recorded', 5, 5, 6, 6)))
   assert.equal(length(look.crisp) + length(look.faint), 0)
   assert.equal(look.hue[1], -1)
   assert.ok(look.hue[0] >= 0)

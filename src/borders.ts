@@ -84,6 +84,9 @@ export const nearestSnapshot = (year: number, snapshots: number[]): number =>
 /** Public data lives at the site root; a worker's own URL is elsewhere, so spell it out. */
 const data = (file: string) => `${import.meta.env?.BASE_URL ?? '/'}${file}`
 
+/** Land the source draws without a name. People lived there; our maps just don't say who ruled. */
+export const UNRECORDED = 'No borders recorded'
+
 /** A snapshot's topology as realms: wound the right way, with every name filled in. */
 export function realmsOf(topo: any): RealmFeatures {
   const fc = feature(topo, topo.objects[Object.keys(topo.objects)[0]]) as unknown as RealmFeatures
@@ -92,7 +95,7 @@ export function realmsOf(topo: any): RealmFeatures {
   for (const f of fc.features) {
     fixWinding(f)
     const p = f.properties
-    p.NAME = p.NAME || p.SUBJECTO || 'Unclaimed'
+    p.NAME = p.NAME || p.SUBJECTO || UNRECORDED
     p.SUBJECTO = p.SUBJECTO || p.NAME
     p.wikipedia = p.wikipedia || ''
   }

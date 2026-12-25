@@ -39,7 +39,7 @@ test('a new name has no change, and the first survey has nothing before it', () 
 })
 
 test('realms the table cannot measure have no reach', () => {
-  assert.equal(reachOf(names, 'Unclaimed', 1914, surveys), undefined)
+  assert.equal(reachOf(names, 'No borders recorded', 1914, surveys), undefined)
   assert.equal(reachOf(names, '  ', 1914, surveys), undefined)
 })
 

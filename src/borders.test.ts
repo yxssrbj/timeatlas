@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { geoArea } from 'd3-geo'
-import { realmAt, biggestNamed, fixWinding } from './borders.ts'
+import { realmsOf, realmAt, biggestNamed, fixWinding } from './borders.ts'
 import { inBounds, rulerAt } from './provinces.ts'
 
 const square = (ring: number[][]) => ({
@@ -137,4 +137,10 @@ test('a spot belongs to the realm drawn there, and a port to the only realm besi
   // Out at sea, or off a coast two realms share, there is no telling.
   assert.equal(at(-3, 2), undefined)
   assert.equal(at(5, -0.1), undefined)
+})
+
+test('land the source left blank is said to have no recorded borders, not no people', () => {
+  const ring = [[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]]
+  const topo = { type: 'Topology', arcs: [ring], objects: { a: { type: 'GeometryCollection', geometries: [{ type: 'Polygon', arcs: [[0]], properties: {} }] } } }
+  assert.equal(realmsOf(topo).features[0].properties.NAME, 'No borders recorded')
 })

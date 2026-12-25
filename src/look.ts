@@ -1,6 +1,6 @@
 import { geoArea } from 'd3-geo'
 import type { MultiLineString, Position } from 'geojson'
-import type { RealmFeatures } from './borders'
+import { UNRECORDED, type RealmFeatures } from './borders.ts'
 
 /** How a snapshot is drawn: which lines are coast, which are borders and how heavy, and
  *  the hue each realm is filled with. */
@@ -35,7 +35,6 @@ const BIG = 0.004
 /** Degrees. The source's realms rarely share an exact edge: they leave hairline gaps and
  *  overlaps, so "touching" means coming within a cell or so (about 15 km) of each other. */
 const CELL = 0.15
-const UNCLAIMED = 'Unclaimed'
 
 const cellOf = ([lon, lat]: Position) =>
   (Math.floor((lat + 90) / CELL) + 1) * 4000 + Math.floor((lon + 180) / CELL) + 1
@@ -111,7 +110,7 @@ export function lookOf(fc: RealmFeatures): Look {
   // Largest realms choose first, so the colours that matter most are the stable ones.
   const hueOf = new Map<string, number>()
   for (const n of [...area.keys()].sort((a, b) => area.get(b)! - area.get(a)!)) {
-    if (n === UNCLAIMED) continue
+    if (n === UNRECORDED) continue
     let h = 0
     for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) | 0
     const taken = new Set([...(touching.get(n) ?? [])].map((m) => hueOf.get(m)))

@@ -9,6 +9,7 @@ import {
   realmNames,
   snapshotYears,
   type RealmName,
+  UNRECORDED,
 } from './borders'
 import {
   battlesIn,
@@ -304,6 +305,7 @@ export default function App() {
     [names, selected, shown, snapshots, year],
   )
   const status = selected && statusOf(selected.properties, year)
+  const blank = selected?.properties.NAME === UNRECORDED
   const land =
     transfers && status && reach?.since && shown !== null
       ? landSince(transfers, {
@@ -343,7 +345,7 @@ export default function App() {
     setFailed(false)
     // Whether a Wikipedia match can be this realm depends on the year, so the lookup
     // waits for the snapshot year and runs again when it changes.
-    if (!selected || shown === null) return
+    if (!selected || shown === null || blank) return
     let current = true
     loadPage(selected.properties, shown, status?.page)
       .then((p) => current && setPage(p))
@@ -831,7 +833,8 @@ export default function App() {
           )}
 
           {failed && <p className="note">Couldn't reach Wikipedia just now.</p>}
-          {!failed && !page && <p className="note">Reading Wikipedia…</p>}
+          {blank && <p className="note">Our source draws no borders here for this time. That says nothing about who lived and ruled here.</p>}
+          {!blank && !failed && !page && <p className="note">Reading Wikipedia…</p>}
 
           {page && (
             <div className="story">
