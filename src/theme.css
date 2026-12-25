@@ -116,7 +116,7 @@ body {
 
 /* --- map ------------------------------------------------------------- */
 
-.map-host { position: absolute; inset: 0 0 var(--dock); cursor: grab; }
+.map-host { position: absolute; inset: 0 0 var(--dock); cursor: grab; touch-action: none; }
 .map-host:active { cursor: grabbing; }
 /* The SVG layer of per-year marks over the GPU base (BaseMap.tsx draws the sea, realms,
    coast, borders, relief and provinces, from the theme tokens below). */
@@ -464,10 +464,12 @@ body {
    left of it rather than disappearing under it. */
 .app.reading .stamp { right: calc(var(--panel-w) + 1.4rem); }
 
-/* On a phone the panel is nearly the whole width: there is nowhere to move to, and the
-   slider still names the year. */
+/* On a phone there is no free corner: the stamp lands on the search box or on country
+   names, and the slider still names the year. */
 @media (max-width: 40rem) {
-  .app.reading .stamp { right: 1.4rem; opacity: 0; transition: opacity 240ms ease; }
+  .stamp { display: none; }
+  /* Both run the full width, and the box would cover the panel's title and close button. */
+  .app.reading .search { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

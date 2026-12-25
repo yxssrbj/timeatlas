@@ -274,6 +274,32 @@ try {
     }
     await page.setViewportSize({ width: 1440, height: 900 })
   })
+  await check('a phone opens on named countries, with nothing hidden, and answers a tap', async () => {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
+    const small = await phone.newPage()
+    small.on('pageerror', (e) => errors.push(e.message))
+    await small.goto(url)
+    await small.locator('.realm-label').first().waitFor({ timeout: 8000 })
+    const names = await small.locator('.realm-label').count()
+    assert.ok(names >= 4, `only ${names} country names`)
+    assert.equal(await small.locator('.stamp').isVisible(), false, 'the corner year collides with the search box and names')
+    const label = await small.locator('.realm-label').first().boundingBox()
+    await small.touchscreen.tap(label.x + label.width / 2, label.y + label.height / 2)
+    await small.locator('aside.panel h1').first().waitFor({ timeout: 3000 })
+    assert.match(await small.locator('aside.panel').innerText(), /draws no borders here/)
+    // A real tap, which fails if anything lies over the button.
+    await small.locator('aside.panel .close').first().tap({ timeout: 3000 })
+    assert.equal(await small.locator('aside.panel').count(), 0)
+    await small.getByPlaceholder('A place, battle, person or year…').tap({ timeout: 3000 })
+    await phone.close()
+  })
+  await check('a shared link has a title, a description and a picture', async () => {
+    const meta = (key) => page.locator(`meta[property="${key}"], meta[name="${key}"]`).getAttribute('content', { timeout: 1000 })
+    assert.equal(await meta('twitter:card'), 'summary_large_image')
+    assert.ok((await meta('og:title')) && (await meta('og:description')))
+    const image = await page.request.get(new URL(new URL(await meta('og:image')).pathname, url).href)
+    assert.match(image.headers()['content-type'], /^image\/jpeg/)
+  })
   await check('no page errors', async () => assert.deepEqual(errors, []))
 } finally {
   await browser.close()

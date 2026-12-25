@@ -34,9 +34,9 @@ export type Box = [Point, Point]
 
 /** On a portrait screen the whole world is a thin strip; open instead on `region`, as wide as
  *  the screen allows, without pulling the world's edge into view. Null if no zoom is needed. */
-export function openingView([[x0, y0], [x1, y1]]: Box, [[r0], [r1]]: Box, width: number, height: number) {
-  const k = Math.min(width / (r1 - r0), (height * 0.6) / (y1 - y0))
+export function openingView([[x0], [x1]]: Box, [[r0, s0], [r1, s1]]: Box, width: number, height: number) {
+  const k = Math.min(width / (r1 - r0), (height * 0.85) / (s1 - s0))
   if (k < 1.25) return null
   const x = Math.min(-x0 * k, Math.max(width - x1 * k, width / 2 - ((r0 + r1) / 2) * k))
-  return { k, x, y: height / 2 - ((y0 + y1) / 2) * k }
+  return { k, x, y: height / 2 - ((s0 + s1) / 2) * k }
 }

@@ -338,8 +338,10 @@ export default function WorldMap({
     const behaviour = zoomRef.current
     if (opened.current || !projection || !path || !svg || !behaviour) return
     opened.current = true
+    // Iceland to India, close enough that countries have room for their names.
     const x = (lon: number) => projection([lon, 0])?.[0] ?? 0
-    const view = openingView(path.bounds({ type: 'Sphere' }), [[x(-24), 0], [x(152), 0]], width, height)
+    const y = (lat: number) => projection([0, lat])?.[1] ?? 0
+    const view = openingView(path.bounds({ type: 'Sphere' }), [[x(-20), y(72)], [x(95), y(-36)]], width, height)
     if (view) select(svg).call(behaviour.transform, zoomIdentity.translate(view.x, view.y).scale(view.k))
   }, [projection, path, width, height])
 

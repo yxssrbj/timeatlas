@@ -59,6 +59,11 @@ test('a portrait screen opens zoomed on the Old World instead of a thin strip', 
   assert.ok((oldWorld[1][0] - oldWorld[0][0]) * view.k <= 375, 'Old World fits across')
 })
 
+test('the opening view is centred on its region from north to south as well', () => {
+  const view = openingView(sphere, [[150, 330], [280, 420]], 390, 466)!
+  assert.ok(Math.abs(375 * view.k + view.y - 233) < 1)
+})
+
 test('the edge of the world never shows on a side of the opening view', () => {
   const view = openingView(sphere, [[300, 312], [367, 499]], 375, 812)!
   assert.ok(sphere[1][0] * view.k + view.x >= 375, 'east edge stays off screen')
