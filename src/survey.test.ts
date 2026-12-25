@@ -56,3 +56,16 @@ test('the shapes cover the same ground as the realms, holes cut out', () => {
   const want = features.features.reduce((a, f) => a + path.area(f), 0)
   assert.ok(Math.abs(total * fit.k * fit.k - want) / want < 0.002, `${total * fit.k * fit.k} vs ${want}`)
 })
+
+test('realmAt finds the realm under a point in unit space, respecting holes', async () => {
+  const { realmAt } = await import('./survey.ts')
+  const square = (x0: number, y0: number, x1: number, y1: number) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+  const shapes = [
+    { i: 3, rings: [square(0, 0, 100, 100), square(40, 40, 60, 60)] },
+    { i: 7, rings: [square(200, 0, 300, 100)] },
+  ]
+  assert.equal(realmAt(shapes, [10, 10]), 3)
+  assert.equal(realmAt(shapes, [50, 50]), -1) // in the hole
+  assert.equal(realmAt(shapes, [250, 50]), 7)
+  assert.equal(realmAt(shapes, [150, 50]), -1)
+})

@@ -245,14 +245,16 @@ body {
   font-variant: small-caps;
 }
 
+/* Fixed tones, not era tokens: each must contrast with the province it sits on in any era. */
 .province-label {
   text-anchor: middle;
   font-style: italic;
-  fill: var(--ink-soft);
-  stroke: var(--paper);
-  stroke-opacity: 0.5;
   paint-order: stroke fill;
+  stroke-linejoin: round;
+  stroke-opacity: 0.9;
 }
+.province-label.on-dark { fill: #f2e6cc; stroke: #1b140b; }
+.province-label.on-light { fill: #1b140b; stroke: #f2e6cc; }
 
 .sea-label {
   text-anchor: middle;

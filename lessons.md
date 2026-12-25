@@ -23,3 +23,9 @@
   small change repaints all the geometry. (2026-12-24)
 - **Bench only on an idle machine.** A loaded machine made every frame
   slow, even pan and zoom that passed before. Close other apps first.
+- **Text goes above texture.** The paper grain and rim were drawn over
+  every label and read as blur. Overlays that tint the map belong under
+  the marks layer. Found by hiding layers one at a time on real pixels.
+- **On mid-tone ground, the halo does the work.** No text colour reaches
+  4.5:1 on mid-grey; pick the tone from the ground and give it a solid
+  outline. Judge it on screenshot pixels, not on CSS values.

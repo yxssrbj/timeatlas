@@ -115,3 +115,28 @@ export function loadSurvey(year: number): Promise<Survey> {
   worker.postMessage(year)
   return survey
 }
+
+type Shape = { i: number; rings: number[][][] }
+const boxes = new WeakMap<Shape, number[]>()
+/** The realm whose shape holds `point` (unit space), or -1. Flat even-odd test on the shapes
+ *  the GPU draws: far cheaper than geoContains on the sphere, and the same answer on screen. */
+export function realmAt(shapes: Shape[], [x, y]: number[]): number {
+  for (const shape of shapes) {
+    let box = boxes.get(shape)
+    if (!box) {
+      const xs = shape.rings[0].map((p) => p[0])
+      const ys = shape.rings[0].map((p) => p[1])
+      box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+      boxes.set(shape, box)
+    }
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue
+    let inside = false
+    for (const ring of shape.rings)
+      for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+        const [xa, ya] = ring[a], [xb, yb] = ring[b]
+        if (ya > y !== yb > y && x < ((xb - xa) * (y - ya)) / (yb - ya) + xa) inside = !inside
+      }
+    if (inside) return shape.i
+  }
+  return -1
+}

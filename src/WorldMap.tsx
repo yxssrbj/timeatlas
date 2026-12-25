@@ -11,13 +11,14 @@ import { campaign, openingView } from './theatre.ts'
 import { citiesNear, type City } from './cities.ts'
 import { BREAKTHROUGHS, reached, spread, type Breakthrough } from './breakthroughs.ts'
 import { eraOf, ERAS } from './look.ts'
-import { fitOf, polygonsOf, type Drawn } from './survey.ts'
+import { fitOf, polygonsOf, realmAt, type Drawn } from './survey.ts'
 import type { ProvinceShape } from './BaseMap.tsx'
 
 // deck.gl is most of the page's weight; loaded on its own, the rest of the page needn't wait.
 const BaseMap = lazy(() => import('./BaseMap.tsx'))
 import { statusOf } from './status.ts'
-import { inBounds, rulerAt, type Holdings, type ProvinceFeatures } from './provinces.ts'
+import { inBounds, rulerAt, toneOn, type Holdings, type ProvinceFeatures } from './provinces.ts'
+import { usePalette } from './palette.ts'
 
 export type RealmFeature = Feature<Geometry, Realm>
 export type Ground = { province: string; ruler: string }
@@ -204,14 +205,31 @@ export default function WorldMap({
   /** Where each province's name would go; names don't change by year, so this runs once per load. */
   const provinceSpots = useMemo(() => {
     if (!provinces || !path) return []
-    return provinces.features.flatMap((f) => {
+    return provinces.features.flatMap((f, i) => {
       // Chronas names one shape with its "XXX" placeholder; it has no name to show.
       if (f.properties.name === 'XXX') return []
       const room = path.area(f)
       const [x, y] = path.centroid(f)
-      return !room || Number.isNaN(x) ? [] : [{ name: f.properties.name, x, y, room }]
+      return !room || Number.isNaN(x) ? [] : [{ i, name: f.properties.name, x, y, room }]
     })
   }, [provinces, path])
+  const palette = usePalette()
+  /** Which realm lies under each province's label, filled in only for names that get placed. */
+  const groundOf = useMemo(() => new Map<number, number>(), [drawn])
+  /** Dark names on light ground, light names on dark: the province's colour over the realm below. */
+  const toneOf = (spot: { i: number; x: number; y: number }) => {
+    // The paper's rim (theme.css .paper): black up to 55%, from 55% to 100% of an ellipse 75% of the screen.
+    const d = Math.hypot((transform.applyX(spot.x) - width / 2) / (0.75 * width), (transform.applyY(spot.y) - height / 2) / (0.75 * height))
+    const shade = 0.55 * Math.min(1, Math.max(0, (d - 0.55) / 0.45))
+    let realm = groundOf.get(spot.i)
+    if (realm === undefined) {
+      realm = drawn ? realmAt(drawn.shapes, [(spot.x - fit.x) / fit.k, (spot.y - fit.y) / fit.k]) : -1
+      groundOf.set(spot.i, realm)
+    }
+    const hue = realm >= 0 ? drawn?.hue[realm] ?? -1 : -1
+    const ground = palette?.rgba[hue >= 0 ? `hue-${hue + 1}` : 'unclaimed']
+    return toneOn(snapshot === null ? undefined : rulerAt(holdings, snapshot, spot.i)?.[1], ground?.slice(0, 3), shade)
+  }
   /** Each province in its ruler's colour for the surveyed year. */
   const provinceShapes = useMemo((): ProvinceShape[] | undefined => {
     if (snapshot === null || !provinceRings.length) return undefined
@@ -346,6 +364,7 @@ export default function WorldMap({
     const out: {
       key: string
       kind: 'sea' | 'realm' | 'province'
+      tone?: string
       x: number
       y: number
       font: number
@@ -400,20 +419,21 @@ export default function WorldMap({
     for (const spot of provinceSpots
       .filter((p) => p.room * k * k > PROVINCE_ROOM)
       .sort((a, b) => b.room - a.room)) {
-      if (fits(spot.x, spot.y, 9, spot.name, 0.2, 'italic'))
+      if (fits(spot.x, spot.y, 10, spot.name, 0.2, 'italic'))
         out.push({
           key: `province-${spot.name}-${spot.x}`,
           kind: 'province',
+          tone: toneOf(spot),
           x: spot.x,
           y: spot.y,
-          font: type(9),
+          font: type(10),
           spacing: type(0.2),
           text: spot.name,
         })
     }
 
     return out
-  }, [seaLabels, realmLabels, provinceSpots, transform, width, height, k, seaDepth])
+  }, [seaLabels, realmLabels, provinceSpots, palette, holdings, snapshot, drawn, fit, groundOf, transform, width, height, k, seaDepth])
 
   return (
     <div ref={hostRef} className="map-host" data-survey={gainsYear} style={{ position: 'absolute', inset: 0 }}>
@@ -427,6 +447,7 @@ export default function WorldMap({
           selected={selected && features ? features.features.indexOf(selected) : -1}
           atWar={atWarIndex}
           provinces={provinceShapes}
+          palette={palette}
           onRealm={(i, at) => {
             const { onHover, onGroundHover, groundUnder } = live.current
             if (i !== null && features) return onHover(features.features[i], at, groundUnder(at.x, at.y)?.ruler)
@@ -436,6 +457,8 @@ export default function WorldMap({
           onPick={(i) => features && live.current.onSelect(features.features[i])}
         />
       </Suspense>
+      {/* Paper grain and rim tint the map, not the marks: over text they read as blur. */}
+      <div className="paper" />
       {/* What changes on a plain year step (labels, battles, glows) sits in its own layer, so
           Safari repaints that and not the coast and borders below it. */}
       <svg className="map live" width={width} height={height}>
@@ -488,12 +511,12 @@ export default function WorldMap({
               {placed.map((label) => (
                 <text
                   key={label.key}
-                  className={`${label.kind}-label`}
+                  className={label.tone ? `${label.kind}-label ${label.tone}` : `${label.kind}-label`}
                   x={label.x}
                   y={label.y}
                   fontSize={label.font}
                   letterSpacing={label.spacing}
-                  strokeWidth={label.kind === 'realm' ? type(2.6) : label.kind === 'province' ? type(2) : undefined}
+                  strokeWidth={label.kind === 'realm' ? type(2.6) : label.kind === 'province' ? type(2.4) : undefined}
                 >
                   {label.text}
                 </text>
@@ -541,7 +564,6 @@ export default function WorldMap({
       </svg>
       {/* Paper grain and rim. Inside the SVG, Safari re-ran the grain's noise filter over the
           whole screen on every repaint; as a CSS background it is drawn once and kept. */}
-      <div className="paper" />
     </div>
   )
 }

@@ -4,32 +4,10 @@ import { BitmapLayer, PathLayer, SolidPolygonLayer } from '@deck.gl/layers'
 import { geoGraticule10 } from 'd3-geo'
 import type { ZoomTransform } from 'd3-zoom'
 import { ringsOf, type Drawn } from './survey.ts'
+import { rgbaOf, type Palette, type RGBA } from './palette.ts'
 
-type RGBA = [number, number, number, number]
 type Shape = Drawn['shapes'][number]
 export type ProvinceShape = { rings: number[][][]; colour: string }
-
-const TOKENS = ['sea', 'shelf', 'coast', 'line', 'ink', 'unclaimed', ...Array.from({ length: 10 }, (_, i) => `hue-${i + 1}`)]
-
-/** Any CSS colour as RGBA. The theme's tokens are colour-mix() expressions the GPU can't read,
- *  so a 1px canvas resolves them. */
-function rgbaOf(ctx: CanvasRenderingContext2D, css: string): RGBA {
-  ctx.clearRect(0, 0, 1, 1)
-  ctx.fillStyle = css
-  ctx.fillRect(0, 0, 1, 1)
-  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
-  return [r, g, b, a]
-}
-
-function readPalette(probe: HTMLElement, ctx: CanvasRenderingContext2D) {
-  const rgba: Record<string, RGBA> = {}
-  for (const name of TOKENS) {
-    probe.style.color = `var(--${name})`
-    rgba[name] = rgbaOf(ctx, getComputedStyle(probe).color)
-  }
-  const root = getComputedStyle(document.documentElement)
-  return { rgba, coastO: Number(root.getPropertyValue('--coast-o')) || 0.75, relief: Number(root.getPropertyValue('--relief')) || 1 }
-}
 
 const alpha = ([r, g, b]: RGBA, a: number): RGBA => [r, g, b, Math.round(a * 255)]
 
@@ -45,6 +23,7 @@ type Props = {
   selected: number
   atWar: Set<number>
   provinces: ProvinceShape[] | undefined
+  palette: Palette | undefined
   onRealm: (i: number | null, at: { x: number; y: number }) => void
   onPick: (i: number) => void
 }
@@ -52,41 +31,12 @@ type Props = {
 /** The map's base, drawn by the GPU: sea, shallow water, realms, relief, coast and borders,
  *  provinces. In SVG, Safari repainted every point of these on each change; here a new survey
  *  or zoom costs the GPU a millisecond or two. What changes per year step stays in SVG above. */
-export default function BaseMap({ drawn, width, height, fit, transform, selected, atWar, provinces, onRealm, onPick }: Props) {
+export default function BaseMap({ drawn, width, height, fit, transform, selected, atWar, provinces, palette, onRealm, onPick }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const probeRef = useRef<HTMLSpanElement>(null)
   const deckRef = useRef<Deck<OrthographicView> | null>(null)
-  const ctx = useMemo(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 1
-    return canvas.getContext('2d', { willReadFrequently: true })!
-  }, [])
-  const [palette, setPalette] = useState<ReturnType<typeof readPalette>>()
   const [hovered, setHovered] = useState(-1)
   const live = useRef({ onRealm, onPick })
   live.current = { onRealm, onPick }
-
-  // The palette fades for 0.9s when the era changes; follow it frame by frame for that long.
-  useEffect(() => {
-    const probe = probeRef.current!
-    let frame = 0
-    const follow = () => {
-      cancelAnimationFrame(frame)
-      const until = performance.now() + 1000
-      const step = () => {
-        setPalette(readPalette(probe, ctx))
-        if (performance.now() < until) frame = requestAnimationFrame(step)
-      }
-      step()
-    }
-    follow()
-    const watch = new MutationObserver(follow)
-    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-era'] })
-    return () => {
-      watch.disconnect()
-      cancelAnimationFrame(frame)
-    }
-  }, [ctx])
 
   useEffect(() => {
     const deck = new Deck<OrthographicView>({
@@ -131,9 +81,9 @@ export default function BaseMap({ drawn, width, height, fit, transform, selected
   )
   const provinceColours = useMemo(() => {
     const seen = new Map<string, RGBA>()
-    for (const p of provinces ?? []) if (!seen.has(p.colour)) seen.set(p.colour, rgbaOf(ctx, p.colour))
+    for (const p of provinces ?? []) if (!seen.has(p.colour)) seen.set(p.colour, rgbaOf(p.colour))
     return seen
-  }, [provinces, ctx])
+  }, [provinces])
   const provinceEdges = useMemo(() => (provinces ?? []).flatMap((p) => p.rings.map((r) => [...r, r[0]])), [provinces])
 
   // Zoom is one view change: the GPU redraws from the shapes it already holds.
@@ -221,7 +171,6 @@ export default function BaseMap({ drawn, width, height, fit, transform, selected
   return (
     <>
       <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width, height }} />
-      <span ref={probeRef} hidden />
     </>
   )
 }

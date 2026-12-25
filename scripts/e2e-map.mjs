@@ -87,6 +87,44 @@ try {
     const hit = provinces.find((p) => realms.some((r) => p[0] < r[2] && p[2] > r[0] && p[1] < r[3] && p[3] > r[1]))
     assert.equal(hit, undefined, 'a province name covers a country name')
   })
+  await check('province names are readable on whatever they sit on', async () => {
+    const shot = (await page.screenshot()).toString('base64')
+    // Text against what surrounds its letters inside the label's own box: the halo plus
+    // whatever shows through it. Pixels close to the text colour are the letters themselves.
+    const poor = await page.evaluate(async (png) => {
+      const img = new Image()
+      img.src = `data:image/png;base64,${png}`
+      await img.decode()
+      const canvas = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height })
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      ctx.drawImage(img, 0, 0)
+      const scale = img.width / innerWidth
+      const lum = ([r, g, b]) => {
+        const c = [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+      }
+      const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+      const peek = document.querySelector('.peek')?.getBoundingClientRect()
+      const out = []
+      for (const e of document.querySelectorAll('.province-label')) {
+        const r = e.getBoundingClientRect()
+        if (peek && r.left < peek.right && r.right > peek.left && r.top < peek.bottom && r.bottom > peek.top) continue
+        if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) continue
+        const text = lum(getComputedStyle(e).fill.match(/\d+/g).map(Number))
+        const { data } = ctx.getImageData(Math.round(r.left * scale), Math.round(r.top * scale), Math.round(r.width * scale), Math.round(r.height * scale))
+        const around = []
+        for (let i = 0; i < data.length; i += 4) {
+          const l = lum([data[i], data[i + 1], data[i + 2]])
+          if (contrast(l, text) > 1.5) around.push(l)
+        }
+        around.sort((a, b) => a - b)
+        const ratio = contrast(around[around.length >> 1], text)
+        if (!(ratio >= 4.5)) out.push(`${e.textContent} ${ratio.toFixed(1)}:1`)
+      }
+      return out
+    }, shot)
+    assert.deepEqual(poor, [], `hard to read: ${poor.join(', ')}`)
+  })
   await check('province names are real names with a thin outline', async () => {
     // Deep zoom, where an outline that scales with the map turns into a smudge.
     await page.mouse.move(760, 300)

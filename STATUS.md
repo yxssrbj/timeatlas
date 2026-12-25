@@ -19,5 +19,9 @@
 - **Province names (2026-12-25):** with Provinces on, names appear once a
   province is big enough on screen; country names always win. Label
   widths are now measured (small caps ran up to 47% past the old guess).
+  Names pick dark or light text from the colour beneath them (province
+  over realm, darkened by the paper rim); the paper grain now sits under
+  the marks layer, so no label is grained. `e2e:map` checks contrast on
+  real pixels.
 - **Open:** deploy a public build (record narration first); launch clip
   and OG preview image.
