@@ -300,6 +300,28 @@ try {
     const image = await page.request.get(new URL(new URL(await meta('og:image')).pathname, url).href)
     assert.match(image.headers()['content-type'], /^image\/jpeg/)
   })
+  await check('a war is told in its recorded voice, not the browser\'s', async () => {
+    const theatre = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await theatre.addInitScript(() => {
+      window.heard = []
+      const play = HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play = function () {
+        window.heard.push(this)
+        return play.call(this)
+      }
+      speechSynthesis.speak = () => window.heard.push({ src: 'the browser voice', currentTime: 0 })
+    })
+    await theatre.goto(url)
+    await theatre.waitForSelector('.realm-label', { timeout: 60000 })
+    await theatre.locator('.years input[type=range]').fill('1812')
+    await theatre.locator('.wars li', { hasText: 'French invasion of Russia' }).first().click()
+    await theatre.getByRole('button', { name: 'Play the campaign' }).click()
+    await theatre.waitForFunction(() => window.heard.length && (window.heard[0].currentTime > 1 || !window.heard[0].play), null, { timeout: 10000 })
+    const [heard, caption] = [await theatre.evaluate(() => window.heard[0].src), await theatre.locator('.caption p').innerText()]
+    assert.match(heard, /narration\/Q179250\/intro\.m4a$/)
+    assert.match(caption, /^The French invasion of Russia/)
+    await theatre.close()
+  })
   await check('no page errors', async () => assert.deepEqual(errors, []))
 } finally {
   await browser.close()
