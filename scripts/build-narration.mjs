@@ -12,7 +12,7 @@
 // (npm i --no-save), so a plain clone never downloads it.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { KokoroTTS } from 'kokoro-js'
 import { campaign } from '../src/theatre.ts'
 import { VOICE, battleLine, breaths, warLine } from '../src/narration.ts'
@@ -46,12 +46,22 @@ const queue = wars
   .filter(({ war }) => !only.size || only.has(war.id))
 
 const recorded = (id) => existsSync(join(out, id, 'script.json'))
-const summaries = new Map()
+// Wikimedia allows about ten calls a minute, so what is read is kept: a rerun, or several runs
+// side by side, need not ask again. Null means there is nothing to read.
+const kept = join(root, 'node_modules/.cache/narration-texts.json')
+mkdirSync(dirname(kept), { recursive: true })
+const summaries = new Map(existsSync(kept) ? Object.entries(JSON.parse(readFileSync(kept, 'utf8'))) : [])
 globalThis.fetch = patientFetch
 const ids = [...new Set(queue.filter(({ war }) => !recorded(war.id)).flatMap(({ war, stops }) => [war.id, ...stops.map((s) => s.id)]))]
-for (let i = 0; i < ids.length; i += 20)
+  .filter((id) => !summaries.has(id))
+for (let i = 0; i < ids.length; i += 20) {
+  const batch = ids.slice(i, i + 20)
   // Asks for more sentences than are read: Wikipedia counts "St." and "U.S." as endings.
-  for (const [id, text] of await loadSummaries(ids.slice(i, i + 20), 6)) summaries.set(id, text)
+  const found = await loadSummaries(batch, 6)
+  for (const id of batch) summaries.set(id, found.get(id) ?? null)
+  writeFileSync(kept, JSON.stringify(Object.fromEntries(summaries)))
+  console.log(`read ${Math.min(i + 20, ids.length)}/${ids.length} articles`)
+}
 // The model downloads with its own requests, some of which are meant to fail.
 globalThis.fetch = plainFetch
 
@@ -85,9 +95,9 @@ for (const { war, stops } of queue) {
   const dir = join(out, war.id)
   if (recorded(war.id)) continue
   mkdirSync(dir, { recursive: true })
-  const intro = warLine(war.name, summaries.get(war.id))
+  const intro = warLine(war.name, summaries.get(war.id) ?? undefined)
   const lines = {}
-  for (const stop of stops) lines[stop.id] = battleLine(stop.name, summaries.get(stop.id))
+  for (const stop of stops) lines[stop.id] = battleLine(stop.name, summaries.get(stop.id) ?? undefined)
   await record(intro, join(dir, 'intro'))
   for (const [id, line] of Object.entries(lines)) await record(line, join(dir, id))
   // Written last, so a run cut short records this war again next time.

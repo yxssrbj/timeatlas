@@ -49,3 +49,9 @@
 - **Check a phone by using it, not by its width.** The search box covered
   every panel's close button, and no layout check noticed. A real tap in
   `e2e:map` fails when something lies on top of the target.
+- **Read every line before recording it.** Of 2,507 narration lines, about
+  200 would have been spoken wrong: cut at "U.S.", Chinese left in
+  brackets, bare labels. Kokoro also drops anything past ~500 sounds
+  without an error; `breaths()` splits lines and the script stops if not.
+- **`npm i --no-save X` removes other unsaved packages.** Installing
+  kokoro-js deleted Playwright, and the reverse. Name both to keep both.
