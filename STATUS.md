@@ -36,5 +36,15 @@
   input lies over it unseen. Full width, `--dock` tall; the map ends
   where it starts and lets Antarctica run off the edge. `e2e:map` 20/20.
   Counts are Wikidata's, so they lean European and North American.
+- **Province accuracy (2026-12-25):** every shape of a name now gets its
+  owner (63 had none). The maps of 1994 and 2012 use Natural Earth's real
+  provinces (`npm run regions`), with their country borders redrawn along
+  them; 19 small countries joined the 2012 map. On 1914-1960, 291 owners
+  are corrected from sourced entries (`scripts/correct-rulers.mjs`).
+  Tests: `src/provinces.test.ts`. Province shapes stay on the GPU, so a
+  new year only sends colours. `e2e:map` 20/20.
+  Left: 1500-1880 owners that differ from our borders; wartime
+  occupation (1914, 1945) and disputed land are as Chronas has them;
+  Kosovo is drawn in Serbia in 2012; 1994 shows today's provinces.
 - **Open:** deploy a public build (record narration first); launch clip
   and OG preview image.

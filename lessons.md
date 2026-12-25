@@ -36,3 +36,13 @@
   lower than the user sees, which pushed the outline too thick.
 - **Start `waitForResponse` before the click.** Started after, it missed
   the file and cost every bench run 60 silent seconds.
+- **Match countries whole, not region by region.** Our source's borders are
+  rough: giving each region to the realm covering most of it put Sikkim in
+  China and Rangpur in India. A region follows its country, with the few
+  real exceptions listed by hand (`scripts/build-regions.mjs`).
+- **Changing a border source fakes gains.** Better lines in 1994 made China
+  and Mexico glow as if they won land. `build-gains.mjs` (`REDRAWN`) asks
+  more of a gain at a survey drawn from another source.
+- **Send the GPU colours, not shapes.** Remaking the province list for each
+  year made it cut every polygon again. Keep the data array the same and
+  change `updateTriggers`; hidden sets stay loaded with `visible: false`.
