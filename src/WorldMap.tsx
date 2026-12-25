@@ -28,11 +28,13 @@ const LABEL_ROOM = 1100
 // Provinces are many and small, so each needs more room on screen before it gets a name.
 const PROVINCE_ROOM = 2500
 
+/** Canvas font prefixes matching each label's CSS, so measured widths match drawn ones. */
+type Variant = 'small-caps' | 'italic' | 'italic 600'
 const widths = new Map<string, number>()
 let ruler: CanvasRenderingContext2D | null = null
 /** A label's width on screen. Measured, because small caps and letter spacing make any
  *  per-letter guess too narrow and let labels overlap. */
-function labelWidth(text: string, font: number, spacing: number, variant: 'small-caps' | 'italic') {
+function labelWidth(text: string, font: number, spacing: number, variant: Variant) {
   const key = `${variant}|${text}`
   let w = widths.get(key)
   if (w === undefined) {
@@ -372,7 +374,7 @@ export default function WorldMap({
       text: string
     }[] = []
 
-    const fits = (x: number, y: number, font: number, text: string, spacing: number, variant: 'small-caps' | 'italic') => {
+    const fits = (x: number, y: number, font: number, text: string, spacing: number, variant: Variant) => {
       const w = labelWidth(text, font, spacing, variant)
       const h = font * 1.15
       const sx = transform.applyX(x)
@@ -419,15 +421,17 @@ export default function WorldMap({
     for (const spot of provinceSpots
       .filter((p) => p.room * k * k > PROVINCE_ROOM)
       .sort((a, b) => b.room - a.room)) {
-      if (fits(spot.x, spot.y, 10, spot.name, 0.2, 'italic'))
+      // Names grow with the province on screen, 11px to 18px, as in a printed atlas.
+      const size = Math.min(18, Math.max(11, 11 + (Math.sqrt(spot.room) * k - 100) / 40))
+      if (fits(spot.x, spot.y, size, spot.name, 0.3, 'italic 600'))
         out.push({
           key: `province-${spot.name}-${spot.x}`,
           kind: 'province',
           tone: toneOf(spot),
           x: spot.x,
           y: spot.y,
-          font: type(10),
-          spacing: type(0.2),
+          font: type(size),
+          spacing: type(0.3),
           text: spot.name,
         })
     }

@@ -23,5 +23,6 @@
   over realm, darkened by the paper rim); the paper grain now sits under
   the marks layer, so no label is grained. `e2e:map` checks contrast on
   real pixels.
+  Names are semibold and grow with their province on screen (11-18px).
 - **Open:** deploy a public build (record narration first); launch clip
   and OG preview image.

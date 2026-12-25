@@ -133,12 +133,18 @@ try {
     const labels = await page.locator('.province-label').evaluateAll((els) => els.map((e) => ({
       text: e.textContent,
       outline: parseFloat(getComputedStyle(e).strokeWidth) * e.getScreenCTM().a,
+      font: parseFloat(getComputedStyle(e).fontSize) * e.getScreenCTM().a,
     })))
     assert.equal(labels.find((l) => l.text === 'XXX'), undefined, 'a placeholder name is shown')
     const thick = labels.find((l) => l.outline > 3)
+    const biggest = Math.max(...labels.map((l) => l.font))
+    const huge = labels.find((l) => l.font > 18.5)
     for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60) }
     await page.waitForTimeout(800)
     assert.equal(thick, undefined, `${thick?.text} has a ${thick?.outline.toFixed(1)}px outline`)
+    // Big provinces get big names, as in a printed atlas, but never shouting.
+    assert.ok(biggest >= 14, `largest province name is only ${biggest.toFixed(1)}px`)
+    assert.equal(huge, undefined, `${huge?.text} is ${huge?.font.toFixed(1)}px`)
   })
   await check('turning provinces off hides their names', async () => {
     await setProvinces(false)

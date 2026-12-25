@@ -249,6 +249,7 @@ body {
 .province-label {
   text-anchor: middle;
   font-style: italic;
+  font-weight: 600;
   paint-order: stroke fill;
   stroke-linejoin: round;
   stroke-opacity: 0.9;
