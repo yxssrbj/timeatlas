@@ -71,4 +71,13 @@ const liveVoice: PluginOption = {
   },
 }
 
-export default defineConfig({ plugins: [react(), reloadOnData, liveVoice] })
+/** Vercel's visitor counter. Vercel serves the script itself, so a build made anywhere else
+ *  leaves it out rather than asking for a file that isn't there. */
+const visitorCount: PluginOption = {
+  name: 'timeatlas-visitor-count',
+  apply: 'build',
+  transformIndexHtml: () =>
+    process.env.VERCEL ? [{ tag: 'script', attrs: { defer: true, src: '/_vercel/insights/script.js' }, injectTo: 'head' }] : [],
+}
+
+export default defineConfig({ plugins: [react(), reloadOnData, liveVoice, visitorCount] })

@@ -59,3 +59,6 @@
 - **Launch clip:** `node scripts/build-clip.mjs <file.mp4>` films the
   years 1500-2026, 20 s at 1080p, silent. It is `docs/timeatlas.mp4`;
   the README shows `docs/timeatlas.webp`, since GitHub plays no video there.
+- **Visitor count (2026-12-26):** Vercel Web Analytics, a script tag added
+  only to builds made on Vercel (`vite.config.ts`). `e2e:map` checks it
+  when pointed at the live site.

@@ -322,6 +322,14 @@ try {
     assert.match(caption, /^The French invasion of Russia/)
     await theatre.close()
   })
+  // Only Vercel serves the counter, so there is nothing to check on a local build.
+  if (new URL(url).hostname.endsWith('.vercel.app'))
+    await check('visits are counted', async () => {
+      const src = await page.locator('script[src*="/_vercel/insights/"]').getAttribute('src', { timeout: 1000 })
+      const script = await page.request.get(new URL(src, url).href)
+      assert.equal(script.status(), 200)
+      assert.match(script.headers()['content-type'], /javascript/)
+    })
   await check('no page errors', async () => assert.deepEqual(errors, []))
 } finally {
   await browser.close()
