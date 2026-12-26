@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { geoInterpolate, type GeoProjection } from 'd3-geo'
 import { BATTLE_MARK, BOX, CITY_MARK } from './figures.ts'
 import { pathOf, type Stop } from './theatre.ts'
-import { LIVE_VOICE, battleLine, opening, type Script } from './narration.ts'
+import { LIVE_VOICE, RECORDINGS, battleLine, opening, type Script } from './narration.ts'
 import { loadSummary } from './wikidata.ts'
 import type { City } from './cities.ts'
 import { dateText } from './conflicts.ts'
@@ -105,12 +105,12 @@ function hush() {
 
 type Lines = { intro: string; battles: string[]; recorded: boolean }
 
-/** Where each line's audio comes from: the recording a deployed site ships (npm run
+/** Where each line's audio comes from: the recording, if there is one (npm run
  *  narration), or, in development, Kokoro speaking it live (vite.config.ts). A deployed
  *  war with no recording has none, and the browser's voice reads it. */
 function sourcesFor(war: string, stops: Stop[], lines: Lines): (string | undefined)[] {
   const texts = [lines.intro, ...lines.battles]
-  if (lines.recorded) return ['intro', ...stops.map((b) => b.id)].map((name) => `narration/${war}/${name}.m4a`)
+  if (lines.recorded) return ['intro', ...stops.map((b) => b.id)].map((name) => `${RECORDINGS}/${war}/${name}.m4a`)
   if (import.meta.env.DEV) return texts.map((t) => `${LIVE_VOICE}?text=${encodeURIComponent(t)}`)
   return texts.map(() => undefined)
 }
@@ -118,7 +118,7 @@ function sourcesFor(war: string, stops: Stop[], lines: Lines): (string | undefin
 /** What the narrator says for this war: the recorded script if there is one, else the same
  *  lines read live from Wikipedia. */
 async function linesFor(war: string, stops: Stop[]): Promise<Lines> {
-  const script: Script | undefined = await fetch(`narration/${war}/script.json`)
+  const script: Script | undefined = await fetch(`${RECORDINGS}/${war}/script.json`)
     .then((r) => (r.ok ? r.json() : undefined))
     .catch(() => undefined)
   if (script && stops.every((b) => b.id in script.battles))

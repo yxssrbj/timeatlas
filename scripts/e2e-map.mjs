@@ -318,7 +318,7 @@ try {
     await theatre.getByRole('button', { name: 'Play the campaign' }).click()
     await theatre.waitForFunction(() => window.heard.length && (window.heard[0].currentTime > 1 || !window.heard[0].play), null, { timeout: 10000 })
     const [heard, caption] = [await theatre.evaluate(() => window.heard[0].src), await theatre.locator('.caption p').innerText()]
-    assert.match(heard, /narration\/Q179250\/intro\.m4a$/)
+    assert.equal(heard, 'https://yxssrbj.github.io/timeatlas-audio/Q179250/intro.m4a')
     assert.match(caption, /^The French invasion of Russia/)
     await theatre.close()
   })

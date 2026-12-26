@@ -1,8 +1,8 @@
 // Records the war replays' narration ahead of time: for each war with dated battles, the
 // opening of its Wikipedia article and the first sentence about each battle on its arrow,
 // read by Kokoro (an open neural voice that runs on this machine) and written as
-//   public/narration/<war>/script.json   what is said, for the captions
-//   public/narration/<war>/<line>.m4a    intro.m4a, then one file per battle id
+//   ../timeatlas-audio/<war>/script.json   what is said, for the captions
+//   ../timeatlas-audio/<war>/<line>.m4a    intro.m4a, then one file per battle id
 // The page plays these when they exist and falls back to the browser's voice when not.
 //   npm run narration [-- <war ids, default every war>]
 // Wars already recorded are skipped; delete a war's folder to record it again.
@@ -20,7 +20,9 @@ import { loadSummaries } from '../src/wikidata.ts'
 
 const only = new Set(process.argv.slice(2))
 const root = new URL('..', import.meta.url).pathname
-const out = join(root, 'public/narration')
+// The audio's own repository, cloned next to this one; the page reads it from RECORDINGS.
+const out = join(root, '../timeatlas-audio')
+if (!existsSync(out)) throw new Error(`clone https://github.com/yxssrbj/timeatlas-audio to ${out} first`)
 
 // The page's lookups treat a refusal as "no article", which here would record a bare name for
 // good; so wait out Wikimedia's rate limit, and stop on anything else.

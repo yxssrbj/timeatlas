@@ -78,5 +78,9 @@ export const VOICE = 'bm_george'
 /** Where the development server speaks a line with Kokoro (vite.config.ts). */
 export const LIVE_VOICE = '/__voice'
 
+/** Where the recordings live: a repository of their own, so 200 MB of audio stays out of this
+ *  one. Any host will do that lets other sites read script.json (CORS). */
+export const RECORDINGS = 'https://yxssrbj.github.io/timeatlas-audio'
+
 /** A war's recorded narration, written by scripts/build-narration.mjs next to its audio. */
 export type Script = { intro: string; battles: Record<string, string> }
