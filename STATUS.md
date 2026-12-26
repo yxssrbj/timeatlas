@@ -57,4 +57,5 @@
   served by GitHub Pages; `RECORDINGS` in `src/narration.ts` is the
   address. `npm run narration` writes there. `e2e:map` 23/23.
 - **Launch clip:** `node scripts/build-clip.mjs <file.mp4>` films the
-  years 1500-2026, 20 s at 1080p, silent. The film is not in the repo.
+  years 1500-2026, 20 s at 1080p, silent. It is `docs/timeatlas.mp4`;
+  the README shows `docs/timeatlas.webp`, since GitHub plays no video there.
