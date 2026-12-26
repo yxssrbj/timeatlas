@@ -62,3 +62,6 @@
 - **Visitor count (2026-12-26):** Vercel Web Analytics, a script tag added
   only to builds made on Vercel (`vite.config.ts`). `e2e:map` checks it
   when pointed at the live site.
+- **Security headers (2026-12-26):** `vercel.json` lets the page load only
+  from itself, Wikipedia, Wikidata, Wikimedia and the audio repo. A new
+  outside service must be added there. `e2e:map` checks it when live.
