@@ -55,3 +55,6 @@
   without an error; `breaths()` splits lines and the script stops if not.
 - **`npm i --no-save X` removes other unsaved packages.** Installing
   kokoro-js deleted Playwright, and the reverse. Name both to keep both.
+- **Audio has its own repository.** 203 MB in `main` would stay in its
+  history for good and grow with each re-recording. If GitHub Pages'
+  traffic limit is ever reached, copy the files and change `RECORDINGS`.

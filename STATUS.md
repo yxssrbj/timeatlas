@@ -51,4 +51,9 @@
   the source leaves blank reads "No borders recorded", not "Unclaimed".
   Phones open on Europe, Africa and India with country names; the search
   box no longer covers an open panel's close button. `e2e:map` 22/22.
-- **Open:** record narration for the deployed site; launch clip.
+- **Narration (2026-12-26):** all 480 wars with dated battles have a
+  recorded voice: 3,079 clips, 12.9 hours, 203 MB. They live in the
+  public repo `yxssrbj/timeatlas-audio`, cloned next to this one and
+  served by GitHub Pages; `RECORDINGS` in `src/narration.ts` is the
+  address. `npm run narration` writes there. `e2e:map` 23/23.
+- **Open:** launch clip.
