@@ -56,4 +56,5 @@
   public repo `yxssrbj/timeatlas-audio`, cloned next to this one and
   served by GitHub Pages; `RECORDINGS` in `src/narration.ts` is the
   address. `npm run narration` writes there. `e2e:map` 23/23.
-- **Open:** launch clip.
+- **Launch clip:** `node scripts/build-clip.mjs <file.mp4>` films the
+  years 1500-2026, 20 s at 1080p, silent. The film is not in the repo.
