@@ -307,6 +307,8 @@ try {
       const play = HTMLMediaElement.prototype.play
       HTMLMediaElement.prototype.play = function () {
         window.heard.push(this)
+        // Whoever runs this shouldn't have to hear it; a muted clip still plays through.
+        this.muted = true
         return play.call(this)
       }
       speechSynthesis.speak = () => window.heard.push({ src: 'the browser voice', currentTime: 0 })
@@ -320,16 +322,34 @@ try {
     const [heard, caption] = [await theatre.evaluate(() => window.heard[0].src), await theatre.locator('.caption p').innerText()]
     assert.equal(heard, 'https://yxssrbj.github.io/timeatlas-audio/Q179250/intro.m4a')
     assert.match(caption, /^The French invasion of Russia/)
+    assert.ok(await theatre.evaluate(() => window.heard.every((clip) => clip.muted)), 'the check can be heard')
     await theatre.close()
   })
-  // Only Vercel serves the counter, so there is nothing to check on a local build.
-  if (new URL(url).hostname.endsWith('.vercel.app'))
+  // Only Vercel sends the headers and the counter, so a local build has neither to check.
+  if (new URL(url).hostname.endsWith('.vercel.app')) {
+    await check('the page may load only what it needs, pictures included', async () => {
+      const headers = (await page.request.get(url)).headers()
+      assert.match(headers['content-security-policy'] ?? '', /default-src 'self'/)
+      const fresh = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+      await fresh.goto(url)
+      await fresh.waitForSelector('.realm-label', { timeout: 60000 })
+      await fresh.locator('.years input[type=range]').fill('1914')
+      await fresh.waitForTimeout(1500)
+      const name = await fresh.locator('.realm-label', { hasText: /Russian/i }).first().boundingBox()
+      await fresh.mouse.click(name.x + name.width / 2, name.y + name.height / 2)
+      await fresh.waitForFunction(() => {
+        const pictures = [...document.querySelectorAll('aside.panel img')]
+        return pictures.length && pictures.every((p) => p.naturalWidth)
+      }, null, { timeout: 20000 })
+      await fresh.close()
+    })
     await check('visits are counted', async () => {
       const src = await page.locator('script[src*="/_vercel/insights/"]').getAttribute('src', { timeout: 1000 })
       const script = await page.request.get(new URL(src, url).href)
       assert.equal(script.status(), 200)
       assert.match(script.headers()['content-type'], /javascript/)
     })
+  }
   await check('no page errors', async () => assert.deepEqual(errors, []))
 } finally {
   await browser.close()
